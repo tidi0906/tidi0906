@@ -1,26 +1,100 @@
 @import "tailwindcss";
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@import "leaflet/dist/leaflet.css";
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", monospace;
+
+  --color-matte-950: #08080a;
+  --color-matte-900: #0f1014;
+  --color-matte-850: #14161c;
+  --color-matte-800: #1a1d24;
+  --color-matte-700: #262a34;
+
+  --color-sport-orange: #ff5e1a;
+  --color-sport-orangeHover: #ff7338;
+  --color-sport-cyan: #06b6d4;
+  --color-sport-cyanBright: #22d3ee;
+
+  --shadow-glow-orange: 0 0 25px -5px rgba(255, 94, 26, 0.35);
+  --shadow-glow-cyan: 0 0 25px -5px rgba(6, 182, 212, 0.35);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #14161c !important;
+  color: #f3f4f6 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65) !important;
+}
+
+.leaflet-popup-close-button {
+  color: #9ca3af !important;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #08080a;
+  color: #f3f4f6;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(255, 94, 26, 0.08) 0%, transparent 38%),
+    radial-gradient(circle at 88% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 38%);
+  background-attachment: fixed;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f1014;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #262a34;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #ff5e1a;
+}
+
+/* Subtle racing grid background pattern */
+.bg-grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+}
+
+.tab-panel {
+  animation: fadeSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-enter {
+  animation: modalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
