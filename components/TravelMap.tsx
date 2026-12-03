@@ -293,6 +293,7 @@ export default function TravelMap({
       if (!p.lat || !p.lon) return;
       const d = p.day || 'Ngày 1';
       dayCounters[d] = (dayCounters[d] || 0) + 1;
+      if (activeRouteDay && d !== activeRouteDay) return;
       const orderInDay = dayCounters[d];
       const isDayActive = activeRouteDay === d;
       const bg = isDayActive ? '#ff5e1a' : '#0ea5e9';

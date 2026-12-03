@@ -1559,6 +1559,42 @@ export default function TravelSection({
 
                 {/* Places grouped by day */}
                 <div className="space-y-4">
+                  {sortedDays.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveRoutePlaceId(null);
+                          setActiveRouteDay(null);
+                        }}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
+                          !activeRouteDay
+                            ? 'bg-sport-cyan text-matte-950 shadow-glow-cyan'
+                            : 'bg-matte-850 text-gray-300 hover:bg-matte-800 border border-white/10'
+                        }`}
+                      >
+                        Tất cả ({sortedDays.length} ngày)
+                      </button>
+                      {sortedDays.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            setActiveRoutePlaceId(null);
+                            setActiveRouteDay(activeRouteDay === d ? null : d);
+                          }}
+                          className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
+                            activeRouteDay === d
+                              ? 'bg-sport-orange text-white shadow-glow-orange'
+                              : 'bg-matte-850 text-gray-300 hover:bg-matte-800 border border-white/10'
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {sortedDays.length === 0 ? (
                     <div className="py-10 text-center rounded-xl border border-dashed border-white/10 bg-matte-850/40">
                       <i className="fa-solid fa-map-pin text-3xl text-gray-600 mb-2" />
@@ -1570,7 +1606,10 @@ export default function TravelSection({
                       </p>
                     </div>
                   ) : (
-                    sortedDays.map((day) => {
+                    (activeRouteDay
+                      ? sortedDays.filter((d) => d === activeRouteDay)
+                      : sortedDays
+                    ).map((day) => {
                       const dayPlaces = placesByDay[day];
                       const daySum = dayPlaces.reduce(
                         (s, p) => s + (Number(p.cost) || 0),
@@ -1884,15 +1923,16 @@ export default function TravelSection({
                                       : 'border-white/10 hover:border-sport-cyan/50'
                                   }`}
                                 >
+                                  {/* Top Row: Order + Place Name + Action Icons */}
                                   <div className="flex items-start justify-between gap-2">
-                                    <div className="flex items-start gap-2.5 min-w-0">
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
                                       <div
-                                        className="flex flex-col items-center gap-0.5 pt-0.5 shrink-0"
+                                        className="flex items-center gap-1 shrink-0"
                                         onClick={(e) => e.stopPropagation()}
                                       >
                                         <span
                                           title="Kéo thả để sắp xếp thứ tự"
-                                          className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-sport-cyanBright px-1"
+                                          className="cursor-grab active:cursor-grabbing text-gray-500 hover:text-sport-cyanBright px-0.5"
                                         >
                                           <i className="fa-solid fa-grip-vertical text-xs" />
                                         </span>
@@ -1906,67 +1946,12 @@ export default function TravelSection({
                                           {idxInDay + 1}
                                         </span>
                                       </div>
-
-                                      <div className="min-w-0">
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                          <h4 className="text-sm font-extrabold text-white truncate">
-                                            {p.name}
-                                          </h4>
-                                          <span
-                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${tagMeta.cls}`}
-                                          >
-                                            <i
-                                              className={`fa-solid ${tagMeta.icon} text-[9px]`}
-                                            />
-                                            {p.tag || 'Vui chơi'}
-                                          </span>
-                                          {(p.timeStart || p.timeEnd) && (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono font-bold text-gray-200">
-                                              <i className="fa-regular fa-clock text-sport-cyanBright text-[9px]" />
-                                              {p.timeStart || '--:--'} -{' '}
-                                              {p.timeEnd || '--:--'}
-                                            </span>
-                                          )}
-                                          {durLabel && (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-[10px] font-bold text-amber-300">
-                                              <i className="fa-solid fa-hourglass-half text-[9px]" />
-                                              Chơi: {durLabel}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        <p className="text-[11px] font-mono text-sport-cyanBright mt-0.5 flex items-center gap-1.5">
-                                          <i className="fa-solid fa-car text-sport-orange" />
-                                          <span>{distText}</span>
-                                        </p>
-                                        {prevLeg && (
-                                          <p className="text-[11px] font-mono text-amber-400 mt-0.5 flex items-center gap-1.5">
-                                            <i className="fa-solid fa-arrow-turn-down-right text-amber-400" />
-                                            <span>
-                                              Từ Điểm {idxInDay} → Điểm{' '}
-                                              {idxInDay + 1}: {prevLeg.distanceKm} km
-                                              - ~{prevLeg.durationMin} phút lái xe
-                                            </span>
-                                          </p>
-                                        )}
-                                        {returnLeg && (
-                                          <p className="text-[11px] font-mono text-rose-300 mt-0.5 flex items-center gap-1.5">
-                                            <i className="fa-solid fa-rotate-left text-rose-400" />
-                                            <span>
-                                              Điểm {idxInDay + 1} → Quay về chỗ ở:{' '}
-                                              {returnLeg.distanceKm} km - ~
-                                              {returnLeg.durationMin} phút lái xe
-                                            </span>
-                                          </p>
-                                        )}
-                                      </div>
+                                      <h4 className="text-sm font-extrabold text-white leading-snug break-words min-w-0">
+                                        {p.name}
+                                      </h4>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <span className="px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-400 text-[11px] font-mono font-bold">
-                                        <i className="fa-solid fa-star text-[10px]" />{' '}
-                                        {Number(p.rating || 4.5).toFixed(1)}/5
-                                      </span>
+                                    <div className="flex items-center gap-1 shrink-0">
                                       <button
                                         type="button"
                                         onClick={(e) => {
@@ -1974,7 +1959,7 @@ export default function TravelSection({
                                           movePlaceOrder(p.id, -1);
                                         }}
                                         title="Đưa lên trước"
-                                        className={`text-gray-500 hover:text-white text-[11px] px-1 ${
+                                        className={`text-gray-500 hover:text-white text-xs p-1 ${
                                           idxInDay === 0
                                             ? 'opacity-30 pointer-events-none'
                                             : ''
@@ -1989,7 +1974,7 @@ export default function TravelSection({
                                           movePlaceOrder(p.id, 1);
                                         }}
                                         title="Đưa xuống sau"
-                                        className={`text-gray-500 hover:text-white text-[11px] px-1 ${
+                                        className={`text-gray-500 hover:text-white text-xs p-1 ${
                                           idxInDay === dayPlaces.length - 1
                                             ? 'opacity-30 pointer-events-none'
                                             : ''
@@ -2004,7 +1989,7 @@ export default function TravelSection({
                                           startEditPlace(p);
                                         }}
                                         title="Chỉnh sửa giá, đánh giá, ghi chú"
-                                        className="text-gray-400 hover:text-sport-cyanBright text-xs px-1"
+                                        className="text-gray-400 hover:text-sport-cyanBright text-xs p-1"
                                       >
                                         <i className="fa-solid fa-pen-to-square" />
                                       </button>
@@ -2015,11 +2000,68 @@ export default function TravelSection({
                                           handleDeletePlace(p.id);
                                         }}
                                         title="Xóa địa điểm"
-                                        className="text-gray-500 hover:text-red-400 text-xs px-1"
+                                        className="text-gray-500 hover:text-red-400 text-xs p-1"
                                       >
                                         <i className="fa-solid fa-trash-can" />
                                       </button>
                                     </div>
+                                  </div>
+
+                                  {/* Badges Row: Rating + Tag + Time + Duration */}
+                                  <div className="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-7">
+                                    <span className="px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-400 text-[11px] font-mono font-bold">
+                                      <i className="fa-solid fa-star text-[10px]" />{' '}
+                                      {Number(p.rating || 4.5).toFixed(1)}/5
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${tagMeta.cls}`}
+                                    >
+                                      <i
+                                        className={`fa-solid ${tagMeta.icon} text-[9px]`}
+                                      />
+                                      {p.tag || 'Vui chơi'}
+                                    </span>
+                                    {(p.timeStart || p.timeEnd) && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono font-bold text-gray-200">
+                                        <i className="fa-regular fa-clock text-sport-cyanBright text-[9px]" />
+                                        {p.timeStart || '--:--'} -{' '}
+                                        {p.timeEnd || '--:--'}
+                                      </span>
+                                    )}
+                                    {durLabel && (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-[10px] font-bold text-amber-300">
+                                        <i className="fa-solid fa-hourglass-half text-[9px]" />
+                                        Chơi: {durLabel}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* Full-width Distance & Route Info */}
+                                  <div className="space-y-1 pl-0 sm:pl-7">
+                                    <p className="text-[11px] font-mono text-sport-cyanBright flex items-start gap-1.5 leading-relaxed">
+                                      <i className="fa-solid fa-car text-sport-orange mt-0.5 shrink-0" />
+                                      <span>{distText}</span>
+                                    </p>
+                                    {prevLeg && (
+                                      <p className="text-[11px] font-mono text-amber-400 flex items-start gap-1.5 leading-relaxed">
+                                        <i className="fa-solid fa-arrow-turn-down-right text-amber-400 mt-0.5 shrink-0" />
+                                        <span>
+                                          Từ Điểm {idxInDay} → Điểm{' '}
+                                          {idxInDay + 1}: {prevLeg.distanceKm} km -
+                                          ~{prevLeg.durationMin} phút lái xe
+                                        </span>
+                                      </p>
+                                    )}
+                                    {returnLeg && (
+                                      <p className="text-[11px] font-mono text-rose-300 flex items-start gap-1.5 leading-relaxed">
+                                        <i className="fa-solid fa-rotate-left text-rose-400 mt-0.5 shrink-0" />
+                                        <span>
+                                          Điểm {idxInDay + 1} → Quay về chỗ ở:{' '}
+                                          {returnLeg.distanceKm} km - ~
+                                          {returnLeg.durationMin} phút lái xe
+                                        </span>
+                                      </p>
+                                    )}
                                   </div>
 
                                   {p.note && (
