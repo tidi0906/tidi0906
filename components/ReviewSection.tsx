@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
 import {
   COUNTRIES,
@@ -14,6 +15,7 @@ import { AddReviewModal, AddVariantModal, CompareModal } from './ReviewModals';
 
 interface ReviewSectionProps {
   reviews: CarReview[];
+  initialReviewId?: string | null;
   onCreateReview: (rev: CarReview) => Promise<void>;
   onUpdateReview: (rev: CarReview) => Promise<void>;
   onDeleteReview: (reviewId: string) => Promise<void>;
@@ -36,20 +38,37 @@ function renderStarRating(score: number) {
 
 export default function ReviewSection({
   reviews,
+  initialReviewId = null,
   onCreateReview,
   onUpdateReview,
   onDeleteReview,
 }: ReviewSectionProps) {
+  const router = useRouter();
   const [segmentFilter, setSegmentFilter] = useState<string>('Tất cả');
   const [engineFilter, setEngineFilter] = useState<string>('Tất cả');
   const [countryFilter, setCountryFilter] = useState<string>('Tất cả');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const [detailReviewId, setDetailReviewId] = useState<string | null>(null);
+  const [detailReviewId, setDetailReviewId] = useState<string | null>(
+    initialReviewId
+  );
   const [showAddReviewModal, setShowAddReviewModal] = useState(false);
   const [showAddVariantModal, setShowAddVariantModal] = useState(false);
   const [compareCarId, setCompareCarId] = useState<string | null>(null);
   const [showCompareModal, setShowCompareModal] = useState(false);
+
+  const openDetail = useCallback(
+    (id: string) => {
+      setDetailReviewId(id);
+      router.push(`/review-xe/${encodeURIComponent(id)}`);
+    },
+    [router]
+  );
+
+  const closeDetail = useCallback(() => {
+    setDetailReviewId(null);
+    router.push('/review-xe');
+  }, [router]);
 
   const detailReview =
     reviews.find((r) => r.id === detailReviewId) || null;
@@ -60,7 +79,7 @@ export default function ReviewSection({
         if (showAddVariantModal) {
           setShowAddVariantModal(false);
         } else {
-          setDetailReviewId(null);
+          closeDetail();
           setShowAddReviewModal(false);
           setShowCompareModal(false);
         }
@@ -68,7 +87,7 @@ export default function ReviewSection({
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showAddVariantModal]);
+  }, [showAddVariantModal, closeDetail]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filtered = reviews.filter((rev) => {
@@ -237,7 +256,7 @@ export default function ReviewSection({
           filtered.map((rev) => (
             <article
               key={rev.id}
-              onClick={() => setDetailReviewId(rev.id)}
+              onClick={() => openDetail(rev.id)}
               className="group flex flex-col rounded-2xl bg-matte-900 border border-white/10 overflow-hidden hover:border-sport-cyan/60 hover:shadow-glow-cyan transition-all duration-300 cursor-pointer"
             >
               <div className="relative h-56 overflow-hidden">
@@ -415,11 +434,11 @@ export default function ReviewSection({
       {detailReview && (
         <ReviewDetailModal
           review={detailReview}
-          onClose={() => setDetailReviewId(null)}
+          onClose={closeDetail}
           onUpdateReview={onUpdateReview}
           onDeleteReview={async (id) => {
             await onDeleteReview(id);
-            setDetailReviewId(null);
+            closeDetail();
           }}
           onOpenCompare={(carId) => {
             setCompareCarId(carId);

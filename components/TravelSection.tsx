@@ -1,7 +1,9 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
+import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
   fetchOSRMRoute,
   geocodeNominatim,
@@ -23,6 +25,8 @@ import TravelSpotsModal from './TravelSpotsModal';
 
 interface TravelSectionProps {
   trips: Trip[];
+  initialViewMode?: 'overview' | 'workspace';
+  initialTripId?: string | null;
   onCreateTrip: (trip: Trip) => Promise<void>;
   onUpdateTrip: (trip: Trip) => Promise<void>;
   onDeleteTrip: (tripId: string) => Promise<void>;
@@ -40,13 +44,18 @@ interface PendingPlace {
 
 export default function TravelSection({
   trips,
+  initialViewMode = 'overview',
+  initialTripId = null,
   onCreateTrip,
   onUpdateTrip,
   onDeleteTrip,
 }: TravelSectionProps) {
-  const [viewMode, setViewMode] = useState<'overview' | 'workspace'>('overview');
+  const router = useRouter();
+  const [viewMode, setViewMode] = useState<'overview' | 'workspace'>(
+    initialViewMode
+  );
   const [activeTripId, setActiveTripId] = useState<string | null>(
-    trips[0]?.id ?? null
+    initialTripId ?? trips[0]?.id ?? null
   );
 
   // Modals
@@ -175,22 +184,11 @@ export default function TravelSection({
       : 0;
 
   function openWorkspace(tripId: string) {
-    setActiveTripId(tripId);
-    setActiveRoutePlaceId(null);
-    setActiveRouteDay(null);
-    setEditingPlaceId(null);
-    setIsEditingHotel(false);
-    setShowAddPlaceForm(false);
-    setPendingPlace(null);
-    setPreviewSearchItem(null);
-    setViewMode('workspace');
-    setFitTrigger((c) => c + 1);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    router.push(`/chuyen-di/${encodeURIComponent(tripId)}`);
   }
 
   function backToOverview() {
-    setViewMode('overview');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    router.push('/');
   }
 
   async function handleSearchHotels(e: React.FormEvent) {
@@ -768,17 +766,37 @@ export default function TravelSection({
                         <i className="fa-regular fa-calendar text-sport-orange" />
                         <span>{trip.date}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteTrip(trip.id);
-                        }}
-                        title="Xóa chuyến đi"
-                        className="absolute top-3 right-3 w-8 h-8 rounded-lg bg-black/65 hover:bg-red-500 text-gray-300 hover:text-white flex items-center justify-center border border-white/10 transition-colors"
-                      >
-                        <i className="fa-solid fa-trash-can text-xs" />
-                      </button>
+                      <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                        <label
+                          onClick={(e) => e.stopPropagation()}
+                          title="Đổi ảnh minh họa chuyến đi"
+                          className="w-8 h-8 rounded-lg bg-black/65 hover:bg-sport-cyan text-gray-200 hover:text-matte-950 flex items-center justify-center border border-white/10 cursor-pointer transition-colors"
+                        >
+                          <i className="fa-solid fa-camera text-xs" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const dataUrl = await readAndCompressImageFile(file);
+                              await onUpdateTrip({ ...trip, image: dataUrl });
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteTrip(trip.id);
+                          }}
+                          title="Xóa chuyến đi"
+                          className="w-8 h-8 rounded-lg bg-black/65 hover:bg-red-500 text-gray-300 hover:text-white flex items-center justify-center border border-white/10 transition-colors"
+                        >
+                          <i className="fa-solid fa-trash-can text-xs" />
+                        </button>
+                      </div>
                     </div>
 
                     <div
@@ -851,13 +869,10 @@ export default function TravelSection({
                 <select
                   value={activeTrip?.id || ''}
                   onChange={(e) => {
-                    setActiveTripId(e.target.value);
-                    setActiveRoutePlaceId(null);
-                    setActiveRouteDay(null);
-                    setEditingPlaceId(null);
-                    setIsEditingHotel(false);
-                    setShowAddPlaceForm(false);
-                    setFitTrigger((c) => c + 1);
+                    const nextId = e.target.value;
+                    if (nextId) {
+                      router.push(`/chuyen-di/${encodeURIComponent(nextId)}`);
+                    }
                   }}
                   className="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-matte-850 border border-white/15 text-sm font-bold text-white focus:outline-none focus:border-sport-orange"
                 >

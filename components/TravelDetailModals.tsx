@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
+import { readAndCompressImageFile } from '@/lib/image-upload';
 import { getTripDayPlans } from '@/lib/travel-helpers';
 import type { DayPlan, Trip } from '@/lib/types';
 
@@ -93,6 +94,24 @@ export function TripDetailModal({
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-matte-900/50 to-transparent" />
+          <label
+            title="Tải ảnh minh họa mới cho chuyến đi"
+            className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/65 hover:bg-sport-cyan hover:text-matte-950 text-white text-xs font-bold cursor-pointer transition-colors backdrop-blur-md border border-white/15"
+          >
+            <i className="fa-solid fa-camera" />
+            <span>Đổi ảnh bìa</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const dataUrl = await readAndCompressImageFile(file);
+                onUpdateTrip({ ...trip, image: dataUrl });
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={onClose}
@@ -458,15 +477,39 @@ export function AddTripModal({
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-              Link ảnh bìa (URL Unsplash hoặc ảnh bất kỳ)
+              Ảnh minh họa chuyến đi (URL hoặc chọn ảnh từ máy)
             </label>
-            <input
-              type="url"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              placeholder="https://images.unsplash.com/photo-..."
-              className="w-full px-4 py-2.5 rounded-xl bg-matte-850 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-sport-orange"
-            />
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={image}
+                onChange={(e) => setImage(e.target.value)}
+                placeholder="https://images.unsplash.com/photo-... hoặc chọn ảnh"
+                className="flex-1 px-4 py-2.5 rounded-xl bg-matte-850 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-sport-orange"
+              />
+              <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-sport-orange text-sport-orange hover:text-white border border-sport-orange/40 text-xs font-bold cursor-pointer transition-colors shrink-0">
+                <i className="fa-solid fa-image" />
+                <span>Tải ảnh lên</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const dataUrl = await readAndCompressImageFile(file);
+                    setImage(dataUrl);
+                  }}
+                />
+              </label>
+            </div>
+            {image && (
+              <img
+                src={image}
+                alt="Xem trước ảnh bìa"
+                className="mt-2.5 h-32 w-full object-cover rounded-xl border border-white/15"
+              />
+            )}
           </div>
 
           <div>
