@@ -64,8 +64,9 @@ export default function TravelSection({
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [showSpotsModal, setShowSpotsModal] = useState(false);
 
-  // Map & Route state (mặc định nền sáng/trắng)
+  // Map & Route state (mặc định nền sáng/trắng; trên mobile ẩn mặc định, bấm xem mới hiện)
   const [mapIsDark, setMapIsDark] = useState(false);
+  const [showMobileMap, setShowMobileMap] = useState(false);
   const [mapPickMode, setMapPickMode] = useState(false);
   const [activeRoutePlaceId, setActiveRoutePlaceId] = useState<string | null>(null);
   const [activeRouteDay, setActiveRouteDay] = useState<string | null>(null);
@@ -1112,7 +1113,10 @@ export default function TravelSection({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setFocusHotelTrigger((c) => c + 1)}
+                          onClick={() => {
+                            setFocusHotelTrigger((c) => c + 1);
+                            setShowMobileMap(true);
+                          }}
                           className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white text-[11px] font-bold transition-colors"
                         >
                           Xem vị trí
@@ -1595,8 +1599,10 @@ export default function TravelSection({
                           key={d}
                           type="button"
                           onClick={() => {
+                            const nextDay = activeRouteDay === d ? null : d;
                             setActiveRoutePlaceId(null);
-                            setActiveRouteDay(activeRouteDay === d ? null : d);
+                            setActiveRouteDay(nextDay);
+                            if (nextDay) setShowMobileMap(true);
                           }}
                           className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all ${
                             activeRouteDay === d
@@ -1639,8 +1645,10 @@ export default function TravelSection({
                               <button
                                 type="button"
                                 onClick={() => {
+                                  const nextDay = isDayActive ? null : day;
                                   setActiveRoutePlaceId(null);
-                                  setActiveRouteDay(isDayActive ? null : day);
+                                  setActiveRouteDay(nextDay);
+                                  if (nextDay) setShowMobileMap(true);
                                 }}
                                 title={`Nhấn để vẽ đường đi cả ${day} từ điểm lưu trú theo thứ tự`}
                                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all ${
@@ -1927,6 +1935,7 @@ export default function TravelSection({
                                   onClick={() => {
                                     setActiveRouteDay(null);
                                     setActiveRoutePlaceId(p.id);
+                                    setShowMobileMap(true);
                                   }}
                                   className={`p-3.5 rounded-xl bg-matte-850 border cursor-pointer transition-all space-y-2.5 ${
                                     draggedPlaceId === p.id ? 'opacity-50' : ''
@@ -2095,6 +2104,19 @@ export default function TravelSection({
                                       VNĐ
                                     </span>
                                     <div className="flex flex-wrap items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setActiveRouteDay(null);
+                                          setActiveRoutePlaceId(p.id);
+                                          setShowMobileMap(true);
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg bg-sport-orange/15 hover:bg-sport-orange text-sport-orange hover:text-white border border-sport-orange/35 text-[11px] font-bold transition-colors"
+                                      >
+                                        <i className="fa-solid fa-map-location-dot mr-1" />
+                                        Xem vị trí
+                                      </button>
                                       <a
                                         href={gmapsSearchUrl}
                                         target="_blank"
@@ -2145,9 +2167,15 @@ export default function TravelSection({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: INTERACTIVE MAP */}
-            <div className="order-1 lg:order-2 lg:col-span-6 lg:sticky lg:top-24">
-              <div className="rounded-2xl border border-white/15 bg-matte-900 overflow-hidden shadow-2xl">
+            {/* RIGHT COLUMN: INTERACTIVE MAP (Desktop: sticky right column; Mobile: hidden until user taps day route or Xem vị trí) */}
+            <div
+              className={
+                showMobileMap
+                  ? 'fixed inset-0 z-50 bg-matte-950/95 p-2 flex flex-col lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:p-0 lg:block lg:col-span-6 lg:sticky lg:top-24'
+                  : 'hidden lg:block lg:col-span-6 lg:sticky lg:top-24'
+              }
+            >
+              <div className="rounded-2xl border border-white/15 bg-matte-900 overflow-hidden shadow-2xl flex-1 flex flex-col">
                 <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-matte-950/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs">
                     <span className="flex items-center gap-1.5 text-gray-200 font-semibold">
@@ -2200,6 +2228,14 @@ export default function TravelSection({
                       <i className="fa-solid fa-map mr-1" />
                       {mapIsDark ? 'Nền sáng' : 'Nền tối'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileMap(false)}
+                      className="lg:hidden px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white text-[11px] font-extrabold border border-rose-500/40 transition-colors"
+                    >
+                      <i className="fa-solid fa-xmark mr-1" />
+                      Đóng
+                    </button>
                   </div>
                 </div>
 
@@ -2230,6 +2266,7 @@ export default function TravelSection({
                   previewSearchItem={previewSearchItem}
                   fitTrigger={fitTrigger}
                   focusHotelTrigger={focusHotelTrigger}
+                  mobileOpen={showMobileMap}
                   onSelectPlaceMarker={(placeId) => {
                     setActiveRouteDay(null);
                     setActiveRoutePlaceId(placeId);

@@ -76,6 +76,7 @@ interface TravelMapProps {
   previewSearchItem: { item: GeocodeResult; idx: number } | null;
   fitTrigger: number;
   focusHotelTrigger: number;
+  mobileOpen?: boolean;
   onSelectPlaceMarker: (placeId: string) => void;
   onSelectPreviewSearch: (idx: number) => void;
   onPickPointFromMap: (pt: PickedPoint) => void;
@@ -99,6 +100,7 @@ export default function TravelMap({
   previewSearchItem,
   fitTrigger,
   focusHotelTrigger,
+  mobileOpen = false,
   onSelectPlaceMarker,
   onSelectPreviewSearch,
   onPickPointFromMap,
@@ -601,11 +603,19 @@ export default function TravelMap({
     map.flyTo([lat, lon], 16, { duration: 0.7 });
   }, [previewSearchItem]);
 
+  useEffect(() => {
+    if (!mobileOpen || !mapRef.current) return;
+    const timer = setTimeout(() => {
+      mapRef.current?.invalidateSize();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [mobileOpen]);
+
   return (
     <div
       ref={containerRef}
       id="travel-map"
-      className="w-full h-[300px] sm:h-[380px] lg:h-[calc(100vh-11rem)] lg:min-h-[460px] z-10"
+      className="w-full h-[calc(100dvh-7.5rem)] lg:h-[calc(100vh-11rem)] lg:min-h-[460px] z-10"
     />
   );
 }
