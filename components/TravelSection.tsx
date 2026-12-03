@@ -55,8 +55,8 @@ export default function TravelSection({
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [showSpotsModal, setShowSpotsModal] = useState(false);
 
-  // Map & Route state
-  const [mapIsDark, setMapIsDark] = useState(true);
+  // Map & Route state (mặc định nền sáng/trắng)
+  const [mapIsDark, setMapIsDark] = useState(false);
   const [mapPickMode, setMapPickMode] = useState(false);
   const [activeRoutePlaceId, setActiveRoutePlaceId] = useState<string | null>(null);
   const [activeRouteDay, setActiveRouteDay] = useState<string | null>(null);
@@ -876,52 +876,52 @@ export default function TravelSection({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => activeTrip && setDetailTripId(activeTrip.id)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-sport-cyanBright border border-sport-cyan/30 text-xs font-bold transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-sport-cyanBright border border-sport-cyan/30 text-[11px] sm:text-xs font-bold transition-all"
                 >
                   <i className="fa-solid fa-calendar-days" />
-                  <span>
-                    Lịch trình đi chơi ({activeChecklistDone}/
-                    {activeChecklist.length})
+                  <span className="truncate">
+                    Lịch trình ({activeChecklistDone}/{activeChecklist.length})
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => activeTrip && setShowSpotsModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-amber-300 border border-amber-500/30 text-[11px] sm:text-xs font-bold transition-all"
                 >
                   <i className="fa-solid fa-utensils" />
-                  <span>Địa điểm &amp; Ăn uống</span>
+                  <span className="truncate">Địa điểm &amp; Ăn uống</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => activeTrip && setShowBudgetModal(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 text-white text-xs sm:text-sm font-bold shadow-glow-orange transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 text-white text-[11px] sm:text-sm font-bold shadow-glow-orange transition-all"
                 >
                   <i className="fa-solid fa-calculator" />
-                  <span>Chi phí dự kiến</span>
+                  <span className="truncate">Chi phí dự kiến</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => activeTrip && onDeleteTrip(activeTrip.id)}
                   title="Xóa chuyến đi đang chọn"
-                  className="px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-xs font-bold transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-[11px] sm:text-xs font-bold transition-all"
                 >
                   <i className="fa-solid fa-trash-can" />
+                  <span className="sm:hidden">Xóa chuyến đi</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* 2-Column Main Workspace */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* 2-Column Main Workspace (Map first on mobile, side-by-side on desktop) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
             {/* LEFT COLUMN */}
-            <div className="lg:col-span-6 space-y-5">
+            <div className="order-2 lg:order-1 lg:col-span-6 space-y-5">
               {/* 1. Base Hotel */}
-              <div className="rounded-2xl border border-white/10 bg-matte-900/95 p-5 space-y-3">
+              <div className="rounded-2xl border border-white/10 bg-matte-900/95 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-2">
                     <i className="fa-solid fa-hotel" />
@@ -2023,13 +2023,13 @@ export default function TravelSection({
                                   </div>
 
                                   {p.note && (
-                                    <p className="text-xs text-gray-300 leading-relaxed pl-7">
+                                    <p className="text-xs text-gray-300 leading-relaxed pl-0 sm:pl-7">
                                       <i className="fa-regular fa-note-sticky text-gray-500 mr-1.5" />
                                       {p.note}
                                     </p>
                                   )}
 
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 pl-7">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 pl-0 sm:pl-7">
                                     <span className="text-xs font-mono font-bold text-emerald-400">
                                       <i className="fa-solid fa-wallet mr-1" />
                                       {Number(p.cost || 0).toLocaleString(
@@ -2089,16 +2089,16 @@ export default function TravelSection({
             </div>
 
             {/* RIGHT COLUMN: INTERACTIVE MAP */}
-            <div className="lg:col-span-6 lg:sticky lg:top-24">
+            <div className="order-1 lg:order-2 lg:col-span-6 lg:sticky lg:top-24">
               <div className="rounded-2xl border border-white/15 bg-matte-900 overflow-hidden shadow-2xl">
-                <div className="px-4 py-3 bg-matte-950/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 text-xs">
+                <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-matte-950/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 sm:gap-3 text-[11px] sm:text-xs">
                     <span className="flex items-center gap-1.5 text-gray-200 font-semibold">
-                      <span className="w-3 h-3 rounded-full bg-rose-500 inline-block ring-2 ring-rose-500/30" />
+                      <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-rose-500 inline-block ring-2 ring-rose-500/30" />
                       Chỗ ở
                     </span>
                     <span className="flex items-center gap-1.5 text-gray-200 font-semibold">
-                      <span className="w-3 h-3 rounded-full bg-sky-400 inline-block ring-2 ring-sky-400/30" />
+                      <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-sky-400 inline-block ring-2 ring-sky-400/30" />
                       Điểm chơi
                     </span>
                     <span className="hidden sm:flex items-center gap-1.5 text-gray-400">
@@ -2106,14 +2106,14 @@ export default function TravelSection({
                       Tuyến đường
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => setMapPickMode((prev) => !prev)}
                       className={
                         mapPickMode
-                          ? 'px-2.5 py-1 rounded-lg bg-sport-orange text-white text-xs font-extrabold border border-sport-orange shadow-glow-orange transition-colors'
-                          : 'px-2.5 py-1 rounded-lg bg-sport-orange/20 hover:bg-sport-orange text-sport-orange hover:text-white text-xs font-bold border border-sport-orange/40 transition-colors'
+                          ? 'px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-sport-orange text-white text-[11px] sm:text-xs font-extrabold border border-sport-orange shadow-glow-orange transition-colors'
+                          : 'px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-sport-orange/20 hover:bg-sport-orange text-sport-orange hover:text-white text-[11px] sm:text-xs font-bold border border-sport-orange/40 transition-colors'
                       }
                     >
                       <i
@@ -2121,7 +2121,7 @@ export default function TravelSection({
                           mapPickMode ? 'fa-xmark' : 'fa-map-pin'
                         } mr-1`}
                       />
-                      {mapPickMode ? 'Đang chọn trên Map' : 'Chọn trên Map'}
+                      {mapPickMode ? 'Đang chọn' : 'Chọn trên Map'}
                     </button>
                     <button
                       type="button"
@@ -2130,18 +2130,18 @@ export default function TravelSection({
                         setActiveRouteDay(null);
                         setFitTrigger((c) => c + 1);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-matte-800 hover:bg-matte-700 text-xs font-bold text-gray-200 border border-white/10 transition-colors"
+                      className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-matte-800 hover:bg-matte-700 text-[11px] sm:text-xs font-bold text-gray-200 border border-white/10 transition-colors"
                     >
                       <i className="fa-solid fa-expand mr-1" />
-                      Xem toàn bộ
+                      Toàn bộ
                     </button>
                     <button
                       type="button"
                       onClick={() => setMapIsDark((prev) => !prev)}
-                      className="px-2.5 py-1 rounded-lg bg-matte-800 hover:bg-matte-700 text-xs font-bold text-sport-cyanBright border border-sport-cyan/30 transition-colors"
+                      className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-matte-800 hover:bg-matte-700 text-[11px] sm:text-xs font-bold text-sport-cyanBright border border-sport-cyan/30 transition-colors"
                     >
                       <i className="fa-solid fa-map mr-1" />
-                      Đổi nền bản đồ
+                      {mapIsDark ? 'Nền sáng' : 'Nền tối'}
                     </button>
                   </div>
                 </div>

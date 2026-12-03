@@ -178,14 +178,14 @@ export default function TidiApp() {
     <>
       {/* TOP NAVBAR */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-matte-950/85 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand Logo */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sport-orange to-orange-600 flex items-center justify-center shadow-glow-orange">
-              <i className="fa-solid fa-gauge-high text-white text-lg" />
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-sport-orange to-orange-600 flex items-center justify-center shadow-glow-orange">
+              <i className="fa-solid fa-gauge-high text-white text-sm sm:text-lg" />
             </div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+            <div className="flex items-center gap-2">
+              <span className="text-base sm:text-xl font-extrabold tracking-tight text-white">
                 Tidi<span className="text-sport-orange">09</span>
                 <span className="text-sport-cyanBright">06</span>
               </span>
@@ -200,7 +200,7 @@ export default function TidiApp() {
 
           {/* Navigation Tabs */}
           <nav
-            className="flex items-center bg-matte-900/90 p-1.5 rounded-xl border border-white/10"
+            className="flex items-center bg-matte-900/90 p-1 sm:p-1.5 rounded-xl border border-white/10"
             aria-label="Main Navigation"
           >
             <button
@@ -208,8 +208,8 @@ export default function TidiApp() {
               onClick={() => setCurrentTab('travel')}
               className={
                 currentTab === 'travel'
-                  ? 'flex items-center gap-2 px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-gradient-to-r from-sport-orange to-orange-600 text-white shadow-glow-orange'
-                  : 'flex items-center gap-2 px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 text-gray-400 hover:text-white'
+                  ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-orange to-orange-600 text-white shadow-glow-orange'
+                  : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
               }
             >
               <i className="fa-solid fa-route" />
@@ -220,8 +220,8 @@ export default function TidiApp() {
               onClick={() => setCurrentTab('review')}
               className={
                 currentTab === 'review'
-                  ? 'flex items-center gap-2 px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-gradient-to-r from-sport-cyan to-cyan-600 text-matte-950 shadow-glow-cyan'
-                  : 'flex items-center gap-2 px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 text-gray-400 hover:text-white'
+                  ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-cyan to-cyan-600 text-matte-950 shadow-glow-cyan'
+                  : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
               }
             >
               <i className="fa-solid fa-car-side" />
@@ -232,7 +232,7 @@ export default function TidiApp() {
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-10">
         {errorMessage && (
           <div className="mb-6 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-rose-200">
             <div className="flex items-start gap-2.5">

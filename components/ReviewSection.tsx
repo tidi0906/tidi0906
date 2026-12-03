@@ -141,11 +141,11 @@ export default function ReviewSection({
         {/* Smart Filters & Search Bar */}
         <div className="relative mt-6 pt-6 border-t border-white/10 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
                 Phân khúc xe
               </p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-nowrap overflow-x-auto pb-1.5 sm:pb-0 sm:flex-wrap sm:overflow-visible items-center gap-2">
                 {SEGMENTS.map((seg) => (
                   <button
                     key={seg}
@@ -153,8 +153,8 @@ export default function ReviewSection({
                     onClick={() => setSegmentFilter(seg)}
                     className={
                       segmentFilter === seg
-                        ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-sport-cyan text-matte-950 shadow-glow-cyan'
-                        : 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
+                        ? 'shrink-0 whitespace-nowrap px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-sport-cyan text-matte-950 shadow-glow-cyan'
+                        : 'shrink-0 whitespace-nowrap px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
                     }
                   >
                     {seg}
@@ -179,7 +179,7 @@ export default function ReviewSection({
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
               Động cơ
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-nowrap overflow-x-auto pb-1.5 sm:pb-0 sm:flex-wrap sm:overflow-visible items-center gap-2">
               {ENGINES.map((eng) => (
                 <button
                   key={eng}
@@ -187,8 +187,8 @@ export default function ReviewSection({
                   onClick={() => setEngineFilter(eng)}
                   className={
                     engineFilter === eng
-                      ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-sport-orange text-white shadow-glow-orange'
-                      : 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
+                      ? 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-sport-orange text-white shadow-glow-orange'
+                      : 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
                   }
                 >
                   {eng}
@@ -201,7 +201,7 @@ export default function ReviewSection({
             <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
               Quốc gia sản xuất xe
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-nowrap overflow-x-auto pb-1.5 sm:pb-0 sm:flex-wrap sm:overflow-visible items-center gap-2">
               {COUNTRIES.map((ct) => (
                 <button
                   key={ct}
@@ -209,8 +209,8 @@ export default function ReviewSection({
                   onClick={() => setCountryFilter(ct)}
                   className={
                     countryFilter === ct
-                      ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-matte-950 shadow-lg'
-                      : 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
+                      ? 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-500 text-matte-950 shadow-lg'
+                      : 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-matte-800 text-gray-300 hover:bg-matte-700 border border-white/10'
                   }
                 >
                   {ct}

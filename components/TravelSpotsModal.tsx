@@ -279,12 +279,12 @@ export default function TravelSpotsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6 space-y-5">
+      <div className="modal-enter relative w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
@@ -477,7 +477,7 @@ export default function TravelSpotsModal({
                 className="px-2.5 py-1 rounded-lg bg-matte-800 hover:bg-matte-700 text-[11px] font-bold text-sport-cyanBright border border-sport-cyan/30 transition-colors"
               >
                 <i className="fa-solid fa-map mr-1" />
-                Đổi nền bản đồ
+                {mapIsDark ? 'Nền sáng' : 'Nền tối'}
               </button>
             </div>
           </div>

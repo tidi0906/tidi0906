@@ -604,7 +604,7 @@ export default function TravelMap({
     <div
       ref={containerRef}
       id="travel-map"
-      className="w-full h-[460px] lg:h-[calc(100vh-11rem)] min-h-[460px] z-10"
+      className="w-full h-[300px] sm:h-[380px] lg:h-[calc(100vh-11rem)] lg:min-h-[460px] z-10"
     />
   );
 }
