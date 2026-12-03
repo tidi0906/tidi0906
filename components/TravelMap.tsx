@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type LType from 'leaflet';
 import type { Trip, TripPlace } from '@/lib/types';
 import {
@@ -114,6 +114,7 @@ export default function TravelMap({
   const markersLayerRef = useRef<LType.LayerGroup | null>(null);
   const routeLayerRef = useRef<LType.LayerGroup | null>(null);
   const previewMarkerRef = useRef<LType.Marker | null>(null);
+  const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(mapPickMode);
   pickModeRef.current = mapPickMode;
@@ -215,12 +216,15 @@ export default function TravelMap({
 
         previewMarkerRef.current.setPopupContent(wrapper).openPopup();
       });
+
+      setMapReady(true);
     }
 
     init();
 
     return () => {
       mounted = false;
+      setMapReady(false);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -228,11 +232,11 @@ export default function TravelMap({
     };
   }, []);
 
-  // Update tile layer when theme changes
+  // Update tile layer when theme changes or map finishes initializing
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
-    if (!map || !L) return;
+    if (!mapReady || !map || !L) return;
 
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
@@ -245,7 +249,7 @@ export default function TravelMap({
     tileLayerRef.current = L.tileLayer(url, { attribution: attr, maxZoom: 20 }).addTo(
       map
     );
-  }, [mapIsDark]);
+  }, [mapReady, mapIsDark]);
 
   // Update cursor in pick mode
   useEffect(() => {
@@ -345,7 +349,7 @@ export default function TravelMap({
     if (bounds.length > 0 && !activeRoutePlaceId && !activeRouteDay) {
       map.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
     }
-  }, [trip, activeRouteDay, activeRoutePlaceId, fitTrigger]);
+  }, [mapReady, trip, activeRouteDay, activeRoutePlaceId, fitTrigger]);
 
   // Draw route to single selected place
   useEffect(() => {
@@ -412,7 +416,7 @@ export default function TravelMap({
     return () => {
       cancelled = true;
     };
-  }, [trip, activeRoutePlaceId, activeRouteDay]);
+  }, [mapReady, trip, activeRoutePlaceId, activeRouteDay]);
 
   // Draw multi-leg route for an entire day
   useEffect(() => {
@@ -535,7 +539,7 @@ export default function TravelMap({
     return () => {
       cancelled = true;
     };
-  }, [trip, activeRouteDay]);
+  }, [mapReady, trip, activeRouteDay]);
 
   // Focus hotel trigger
   useEffect(() => {

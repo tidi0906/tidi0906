@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type LType from 'leaflet';
 import type { SpotPoolItem, Trip } from '@/lib/types';
 import {
@@ -50,6 +50,7 @@ export default function SpotsMiniMap({
   const pickMarkerRef = useRef<LType.Marker | null>(null);
   const previewMarkerRef = useRef<LType.Marker | null>(null);
   const boundsRef = useRef<[number, number][]>([]);
+  const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
@@ -111,10 +112,13 @@ export default function SpotsMiniMap({
           .openPopup();
         callbacksRef.current.onPickCoordinate(info.name, lat, lon);
       });
+
+      setMapReady(true);
     }
     init();
     return () => {
       mounted = false;
+      setMapReady(false);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -125,7 +129,7 @@ export default function SpotsMiniMap({
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
-    if (!map || !L) return;
+    if (!mapReady || !map || !L) return;
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
     }
@@ -136,7 +140,7 @@ export default function SpotsMiniMap({
       attribution: 'Powered by Geoapify | &copy; OpenStreetMap',
       maxZoom: 20,
     }).addTo(map);
-  }, [mapIsDark]);
+  }, [mapReady, mapIsDark]);
 
   useEffect(() => {
     if (containerRef.current) {
@@ -222,7 +226,7 @@ export default function SpotsMiniMap({
     } else if (bounds.length > 1) {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
     }
-  }, [trip, filter, fitTrigger]);
+  }, [mapReady, trip, filter, fitTrigger]);
 
   useEffect(() => {
     if (!focusSpotId || !mapRef.current) return;

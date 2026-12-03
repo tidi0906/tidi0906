@@ -932,10 +932,10 @@ export default function TravelSection({
             </div>
           </div>
 
-          {/* 2-Column Main Workspace (Map first on mobile, side-by-side on desktop) */}
+          {/* 2-Column Main Workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
             {/* LEFT COLUMN */}
-            <div className="order-2 lg:order-1 lg:col-span-6 space-y-5">
+            <div className="lg:col-span-6 space-y-5">
               {/* 1. Base Hotel */}
               <div className="rounded-2xl border border-white/10 bg-matte-900/95 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
