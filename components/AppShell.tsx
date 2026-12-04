@@ -2,7 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  clearAdminToken,
+  getAdminToken,
+  subscribeTokenState,
+} from '@/lib/admin-token-client';
+import AdminTokenModal from './AdminTokenModal';
 
 interface AppShellProps {
   children: ReactNode;
@@ -17,11 +23,16 @@ export default function AppShell({
   syncStatus = 'idle',
   errorMessage = null,
   onRetry,
-  onResetDemoData,
 }: AppShellProps) {
   const pathname = usePathname();
   const isReviewRoute = pathname.startsWith('/review-xe');
   const isTravelRoute = !isReviewRoute;
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    setHasToken(Boolean(getAdminToken()));
+    return subscribeTokenState(setHasToken);
+  }, []);
 
   return (
     <>
@@ -47,34 +58,48 @@ export default function AppShell({
             </div>
           </Link>
 
-          {/* Navigation Tabs (Real URL Links) */}
-          <nav
-            className="flex items-center bg-matte-900/90 p-1 sm:p-1.5 rounded-xl border border-white/10"
-            aria-label="Main Navigation"
-          >
-            <Link
-              href="/"
-              className={
-                isTravelRoute
-                  ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-orange to-orange-600 text-white shadow-glow-orange'
-                  : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
-              }
+          <div className="flex items-center gap-2">
+            {/* Navigation Tabs (Real URL Links) */}
+            <nav
+              className="flex items-center bg-matte-900/90 p-1 sm:p-1.5 rounded-xl border border-white/10"
+              aria-label="Main Navigation"
             >
-              <i className="fa-solid fa-route" />
-              <span>Kế Hoạch Đi Chơi</span>
-            </Link>
-            <Link
-              href="/review-xe"
-              className={
-                isReviewRoute
-                  ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-cyan to-cyan-600 text-matte-950 shadow-glow-cyan'
-                  : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
-              }
-            >
-              <i className="fa-solid fa-car-side" />
-              <span>Review Xe</span>
-            </Link>
-          </nav>
+              <Link
+                href="/"
+                className={
+                  isTravelRoute
+                    ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-orange to-orange-600 text-white shadow-glow-orange'
+                    : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
+                }
+              >
+                <i className="fa-solid fa-route" />
+                <span>Kế Hoạch Đi Chơi</span>
+              </Link>
+              <Link
+                href="/review-xe"
+                className={
+                  isReviewRoute
+                    ? 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 bg-gradient-to-r from-sport-cyan to-cyan-600 text-matte-950 shadow-glow-cyan'
+                    : 'flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-sm font-bold whitespace-nowrap transition-all duration-200 text-gray-400 hover:text-white'
+                }
+              >
+                <i className="fa-solid fa-car-side" />
+                <span>Review Xe</span>
+              </Link>
+            </nav>
+
+            {hasToken && (
+              <button
+                type="button"
+                onClick={clearAdminToken}
+                title="Xoá mã chỉnh sửa khỏi phiên làm việc hiện tại"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-matte-850 hover:bg-rose-500/20 text-amber-300 hover:text-rose-300 border border-amber-500/30 hover:border-rose-500/40 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors"
+              >
+                <i className="fa-solid fa-lock" />
+                <span className="hidden sm:inline">Khoá</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -104,7 +129,7 @@ export default function AppShell({
         {children}
       </main>
 
-      {/* FOOTER */}
+      {/* FOOTER (Reset button hidden in production) */}
       <footer className="border-t border-white/10 bg-matte-950/90 py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
           <p>
@@ -112,21 +137,10 @@ export default function AppShell({
             gian chia sẻ kế hoạch chuyến đi &amp; đánh giá xe (Supabase
             PostgreSQL).
           </p>
-          {onResetDemoData && (
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={onResetDemoData}
-                className="text-gray-400 hover:text-sport-orange transition-colors flex items-center gap-1.5"
-                title="Khôi phục dữ liệu mẫu ban đầu"
-              >
-                <i className="fa-solid fa-rotate-left" />
-                <span>Khôi phục dữ liệu mẫu</span>
-              </button>
-            </div>
-          )}
         </div>
       </footer>
+
+      <AdminTokenModal />
     </>
   );
 }

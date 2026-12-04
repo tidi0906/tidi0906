@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unauthorizedResponse, verifyAdminToken } from '@/lib/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { DEFAULT_REVIEWS, hydrateReviewDefaults } from '@/lib/default-data';
 import type { CarReview } from '@/lib/types';
@@ -40,6 +41,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  if (!verifyAdminToken(request)) {
+    return unauthorizedResponse();
+  }
+
   try {
     const body = (await request.json()) as Partial<CarReview>;
     if (!body || typeof body.name !== 'string' || !body.name.trim()) {

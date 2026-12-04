@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { SpotPoolItem, Trip } from '@/lib/types';
 import { geocodeNominatim, type GeocodeResult } from '@/lib/geo-client';
 import { DAY_OPTIONS, getPlaceTagMeta, PLACE_TAGS } from '@/lib/travel-helpers';
+import { sanitizeHttpUrl } from '@/lib/url-safety';
 import SpotsMiniMap from './SpotsMiniMap';
 
 interface TravelSpotsModalProps {
@@ -174,7 +175,7 @@ export default function TravelSpotsModal({
           {items.map((p) => {
             const tagMeta = getPlaceTagMeta(p.tag || 'Vui chơi');
             const mapHref =
-              p.gmapsUrl ||
+              sanitizeHttpUrl(p.gmapsUrl) ||
               (p.lat && p.lon
                 ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                     `${p.name} ${p.lat},${p.lon}`

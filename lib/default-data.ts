@@ -1102,14 +1102,18 @@ export const DEFAULT_EXTRA_META: Record<
   },
 };
 
-export function hydrateTripDefaults(trip: Trip): Trip {
-  const def = DEFAULT_TRIPS.find((d) => d.id === trip.id);
+export function hydrateTripDefaults(
+  trip: Trip,
+  options: { seed?: boolean } = { seed: true }
+): Trip {
+  const shouldSeed = options.seed !== false;
+  const def = shouldSeed ? DEFAULT_TRIPS.find((d) => d.id === trip.id) : undefined;
   const next: Trip = { ...trip };
-  if (!next.baseHotel && def?.baseHotel) {
+  if (shouldSeed && !next.baseHotel && def?.baseHotel) {
     next.baseHotel = structuredClone(def.baseHotel);
   }
   if (!Array.isArray(next.places)) {
-    next.places = def?.places ? structuredClone(def.places) : [];
+    next.places = shouldSeed && def?.places ? structuredClone(def.places) : [];
   }
   if (!Array.isArray(next.checklist)) {
     next.checklist = [];
@@ -1120,13 +1124,20 @@ export function hydrateTripDefaults(trip: Trip): Trip {
   return next;
 }
 
-export function hydrateReviewDefaults(rev: CarReview): CarReview {
-  const meta = DEFAULT_EXTRA_META[rev.id];
+export function hydrateReviewDefaults(
+  rev: CarReview,
+  options: { seed?: boolean } = { seed: true }
+): CarReview {
+  const shouldSeed = options.seed !== false;
+  const meta = shouldSeed ? DEFAULT_EXTRA_META[rev.id] : undefined;
   const next: CarReview = { ...rev };
-  if (!next.country) {
+  if (shouldSeed && !next.country) {
     next.country = meta ? meta.country : 'Việt Nam';
   }
-  if (!Array.isArray(next.salesHistory) || next.salesHistory.length === 0) {
+  if (
+    shouldSeed &&
+    (!Array.isArray(next.salesHistory) || next.salesHistory.length === 0)
+  ) {
     if (meta?.salesHistory) {
       next.salesHistory = structuredClone(meta.salesHistory);
     } else {

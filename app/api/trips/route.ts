@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unauthorizedResponse, verifyAdminToken } from '@/lib/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { DEFAULT_TRIPS, hydrateTripDefaults } from '@/lib/default-data';
+import { sanitizeTripUrls } from '@/lib/url-safety';
 import type { Trip } from '@/lib/types';
 
 export async function GET() {
@@ -40,6 +42,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  if (!verifyAdminToken(request)) {
+    return unauthorizedResponse();
+  }
+
   try {
     const body = (await request.json()) as Partial<Trip>;
     if (!body || typeof body.title !== 'string' || !body.title.trim()) {
@@ -49,23 +55,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const trip: Trip = hydrateTripDefaults({
-      id: body.id && typeof body.id === 'string' ? body.id : `trip-${Date.now()}`,
-      title: body.title.trim(),
-      date: typeof body.date === 'string' ? body.date.trim() : '',
-      cost: typeof body.cost === 'string' ? body.cost.trim() : '0 VNĐ',
-      image: typeof body.image === 'string' ? body.image.trim() : '',
-      baseHotel: body.baseHotel ?? null,
-      places: Array.isArray(body.places) ? body.places : [],
-      itinerary: Array.isArray(body.itinerary) ? body.itinerary : [],
-      dayPlans: Array.isArray(body.dayPlans) ? body.dayPlans : undefined,
-      checklist: Array.isArray(body.checklist) ? body.checklist : [],
-      peopleCount: body.peopleCount,
-      hotelRooms: body.hotelRooms,
-      extraCosts: body.extraCosts,
-      actualExpenses: body.actualExpenses,
-      spotPool: body.spotPool,
-    });
+    const trip: Trip = sanitizeTripUrls(
+      hydrateTripDefaults({
+        id:
+          body.id && typeof body.id === 'string'
+            ? body.id
+            : `trip-${Date.now()}`,
+        title: body.title.trim(),
+        date: typeof body.date === 'string' ? body.date.trim() : '',
+        cost: typeof body.cost === 'string' ? body.cost.trim() : '0 VNĐ',
+        image: typeof body.image === 'string' ? body.image.trim() : '',
+        baseHotel: body.baseHotel ?? null,
+        places: Array.isArray(body.places) ? body.places : [],
+        itinerary: Array.isArray(body.itinerary) ? body.itinerary : [],
+        dayPlans: Array.isArray(body.dayPlans) ? body.dayPlans : undefined,
+        checklist: Array.isArray(body.checklist) ? body.checklist : [],
+        peopleCount: body.peopleCount,
+        hotelRooms: body.hotelRooms,
+        extraCosts: body.extraCosts,
+        actualExpenses: body.actualExpenses,
+        spotPool: body.spotPool,
+      })
+    );
 
     const supabase = getSupabaseServerClient();
     const { error } = await supabase.from('trips').insert({

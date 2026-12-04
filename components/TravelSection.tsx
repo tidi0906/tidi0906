@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
 import { readAndCompressImageFile } from '@/lib/image-upload';
+import { sanitizeHttpUrl } from '@/lib/url-safety';
 import {
   fetchOSRMRoute,
   geocodeNominatim,
@@ -1134,7 +1135,7 @@ export default function TravelSection({
                       </span>
                       <a
                         href={
-                          activeTrip.baseHotel.gmapsUrl ||
+                          sanitizeHttpUrl(activeTrip.baseHotel.gmapsUrl) ||
                           `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                             `${activeTrip.baseHotel.name} ${activeTrip.baseHotel.lat},${activeTrip.baseHotel.lon}`
                           )}`
@@ -1274,9 +1275,9 @@ export default function TravelSection({
                       </button>
                     </div>
 
-                    {pendingPlace && addPlaceGmaps && (
+                    {pendingPlace && sanitizeHttpUrl(addPlaceGmaps) && (
                       <a
-                        href={addPlaceGmaps}
+                        href={sanitizeHttpUrl(addPlaceGmaps)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-emerald-400 transition-colors w-full justify-center"
@@ -1688,7 +1689,8 @@ export default function TravelSection({
                               const autoGmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                                 `${p.name} ${p.lat ?? ''},${p.lon ?? ''}`
                               )}`;
-                              const gmapsSearchUrl = p.gmapsUrl || autoGmapsUrl;
+                              const gmapsSearchUrl =
+                                sanitizeHttpUrl(p.gmapsUrl) || autoGmapsUrl;
                               const gmapsDirUrl =
                                 activeTrip?.baseHotel && p.lat && p.lon
                                   ? `https://www.google.com/maps/dir/?api=1&origin=${activeTrip.baseHotel.lat},${activeTrip.baseHotel.lon}&destination=${p.lat},${p.lon}`

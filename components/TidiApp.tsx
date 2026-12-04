@@ -83,13 +83,15 @@ export default function TidiApp({
     setErrorMessage(null);
     setTrips((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
     try {
-      await updateTripApi(updated);
+      const saved = await updateTripApi(updated);
+      setTrips((prev) => prev.map((t) => (t.id === updated.id ? saved : t)));
       setSyncStatus('idle');
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi cập nhật chuyến đi.'
       );
+      await loadAll();
     }
   }
 
@@ -134,13 +136,15 @@ export default function TidiApp({
     setErrorMessage(null);
     setReviews((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     try {
-      await updateReviewApi(updated);
+      const saved = await updateReviewApi(updated);
+      setReviews((prev) => prev.map((r) => (r.id === updated.id ? saved : r)));
       setSyncStatus('idle');
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi cập nhật bài review.'
       );
+      await loadAll();
     }
   }
 
