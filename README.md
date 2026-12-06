@@ -1,47 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tidi0906 — Nhật ký lên đường & Review xe
 
-## Getting Started
+Web app cá nhân để lên kế hoạch chuyến đi (lịch trình theo ngày, bản đồ, dự toán chi phí) và viết bài đánh giá xe.
 
-First, run the development server:
+## Tính năng
+
+**Kế hoạch đi chơi**
+
+- Lịch trình nhiều ngày: gắn tag, giờ đi/đến, thời lượng, chi phí từng điểm
+- Ghim chỗ ở làm điểm gốc; tìm địa điểm qua Geoapify, fallback Nominatim
+- Vẽ tuyến đường theo từng ngày; khoảng cách/thời gian qua Geoapify, fallback OSRM, cuối cùng là haversine
+- Dự toán chi phí: phòng khách sạn, chi phí khác (theo đoàn hoặc theo người), chi phí thực tế và chia tiền theo người trả
+- Checklist đồ dùng, ảnh bìa chuyến đi
+
+**Review xe**
+
+- Thông số, ưu/nhược điểm, biểu đồ giá theo năm và theo tháng, doanh số
+- Nhiều phiên bản (variant) cho mỗi mẫu xe, so sánh song song
+
+## Công nghệ
+
+| Lớp | Dùng gì |
+|---|---|
+| Framework | Next.js 16 (App Router) + React 19 |
+| Ngôn ngữ | TypeScript (strict) |
+| Giao diện | Tailwind CSS 4 |
+| Bản đồ | Leaflet + Geoapify tiles, fallback OpenStreetMap/OSRM |
+| Dữ liệu | Supabase Postgres, mỗi bản ghi là một JSONB blob |
+| API | Next Route Handlers chạy server-side với service role key |
+
+## Chạy ở máy
+
+Yêu cầu Node 20+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # rồi điền các giá trị
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Biến môi trường
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Biến | Bắt buộc | Lấy ở đâu |
+|---|---|---|
+| `SUPABASE_URL` | có | Supabase → Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | có | như trên. **Chỉ dùng ở server**, không thêm `NEXT_PUBLIC_` |
+| `ADMIN_TOKEN` | có | tự sinh: `openssl rand -hex 32` |
+| `ALLOW_RESET` | không (mặc định `false`) | đặt `true` ở local khi cần reset dữ liệu mẫu |
+| `NEXT_PUBLIC_GEOAPIFY_API_KEY` | có (cho bản đồ) | https://myprojects.geoapify.com — nên giới hạn theo referrer |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Mẫu đầy đủ trong [`.env.example`](.env.example). Repo không chứa file `.env.local` thật.
 
-## Learn More
+## Mô hình bảo mật
 
-To learn more about Next.js, take a look at the following resources:
+- Không đăng nhập, không tài khoản: ai có link đều **xem** được.
+- Mọi thao tác ghi (`POST`/`PUT`/`DELETE`) yêu cầu header `x-admin-token` khớp `ADMIN_TOKEN`.
+- `GET /api/trips` và `GET /api/reviews` mở công khai theo thiết kế.
+- So sánh token bằng SHA-256 + `timingSafeEqual`; thiếu `ADMIN_TOKEN` trên server thì **từ chối toàn bộ** (fail-closed).
+- Trình duyệt chỉ nhớ mã trong `sessionStorage` của tab hiện tại; đóng tab là mất. Bấm nút khoá trên thanh điều hướng để xoá ngay.
+- `POST /api/reset` cần cả token và `ALLOW_RESET=true`, nếu không trả `404`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Reset dữ liệu mẫu
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-
-## Cấu hình biến môi trường & Reset dữ liệu mẫu
-
-- Tạo `.env.local` dựa theo `.env.example` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_TOKEN`, `ALLOW_RESET=false`, `NEXT_PUBLIC_GEOAPIFY_API_KEY`).
-- Trên giao diện đã ẩn nút **Khôi phục dữ liệu mẫu** và mặc định `ALLOW_RESET=false` (gọi `POST /api/reset` sẽ trả `404`).
-- Nếu cần reset lại dữ liệu mẫu ở môi trường local, đặt `ALLOW_RESET=true` trong `.env.local`, khởi động lại server rồi gọi:
+Mặc định tắt và đã ẩn khỏi giao diện. Muốn dùng ở local:
 
 ```bash
+# trong .env.local
+ALLOW_RESET=true
+
 curl -X POST http://localhost:3000/api/reset -H "x-admin-token: <ADMIN_TOKEN>"
 ```
+
+## Kiểm tra chất lượng
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+CI trên GitHub chạy `tsc` và `lint` cho mỗi push/PR.
+
+## Hạn chế đã biết
+
+- Ảnh bìa được nén rồi lưu base64 trong JSONB nên payload lớn khi có nhiều chuyến đi. Kế hoạch: chuyển sang Supabase Storage.
+- Chưa có test tự động cho logic tính chi phí và lịch trình.
+- `GET` mở nghĩa là dữ liệu chuyến đi ai có link cũng đọc được — đúng thiết kế, không phải sơ suất.
+
+## Triển khai
+
+Chạy được trên Vercel: thêm các biến môi trường ở trên vào Project Settings, giữ `ALLOW_RESET=false`.
+
+## Giấy phép
+
+Chưa chọn giấy phép, tức mặc định "all rights reserved": xem được nhưng không được tái sử dụng. Nếu muốn cho phép, thêm `LICENSE` (MIT là đơn giản nhất).

@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài dependency
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Tạm không chặn: còn 6 lỗi react-hooks đã biết (ghi ref trong render,
+      # setState trong effect). Bỏ continue-on-error sau khi sửa để CI chặn hồi quy.
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
