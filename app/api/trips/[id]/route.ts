@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminToken } from '@/lib/admin-auth';
+import {
+  parseJsonBodyWithLimit,
+  serverErrorResponse,
+} from '@/lib/api-server-utils';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { hydrateTripDefaults } from '@/lib/default-data';
 import { sanitizeTripUrls } from '@/lib/url-safety';
@@ -19,7 +23,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Trip id is required.' }, { status: 400 });
     }
 
-    const body = (await request.json()) as Partial<Trip>;
+    const parsed = await parseJsonBodyWithLimit<
+      Partial<Trip> & { sort_order?: unknown }
+    >(request);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid trip payload.' }, { status: 400 });
     }
@@ -39,31 +47,43 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (fetchError) {
-      return NextResponse.json({ error: fetchError.message }, { status: 500 });
+      return serverErrorResponse('trips:put', fetchError);
     }
     if (!existing) {
       return NextResponse.json({ error: 'Trip not found.' }, { status: 404 });
     }
 
+    const { sort_order: rawSortOrder, ...tripFields } = body;
     const merged: Trip = {
       ...(existing.data as Trip),
-      ...body,
+      ...tripFields,
       id,
     };
 
     const trip = sanitizeTripUrls(hydrateTripDefaults(merged, { seed: false }));
+    const updatePayload: {
+      data: Trip;
+      updated_at: string;
+      sort_order?: number;
+    } = {
+      data: trip,
+      updated_at: new Date().toISOString(),
+    };
+    if (
+      typeof rawSortOrder === 'number' &&
+      Number.isInteger(rawSortOrder)
+    ) {
+      updatePayload.sort_order = rawSortOrder;
+    }
 
     const { data: updatedRows, error } = await supabase
       .from('trips')
-      .update({
-        data: trip,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', id)
       .select('id');
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('trips:put', error);
     }
     if (!updatedRows || updatedRows.length === 0) {
       return NextResponse.json({ error: 'Trip not found.' }, { status: 404 });
@@ -71,8 +91,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ trip });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('trips:put', err);
   }
 }
 
@@ -94,7 +113,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       .select('id');
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('trips:delete', error);
     }
     if (!deletedRows || deletedRows.length === 0) {
       return NextResponse.json({ error: 'Trip not found.' }, { status: 404 });
@@ -102,7 +121,6 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ deleted: true, id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('trips:delete', err);
   }
 }

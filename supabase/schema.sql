@@ -20,6 +20,27 @@ create table if not exists public.reviews (
 create index if not exists trips_sort_order_idx on public.trips (sort_order asc, created_at desc);
 create index if not exists reviews_sort_order_idx on public.reviews (sort_order asc, created_at desc);
 
+-- Trigger tự động cập nhật updated_at khi UPDATE
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_trips_updated_at on public.trips;
+create trigger trg_trips_updated_at
+  before update on public.trips
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_reviews_updated_at on public.reviews;
+create trigger trg_reviews_updated_at
+  before update on public.reviews
+  for each row execute function public.set_updated_at();
+
 -- Bật Row Level Security (RLS) và KHÔNG tạo policy cho anon/authenticated.
 -- Trình duyệt không thể truy cập trực tiếp database; mọi thao tác chỉ đi qua Next.js Route Handlers ở phía server.
 alter table public.trips enable row level security;

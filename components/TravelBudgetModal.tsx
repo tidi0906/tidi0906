@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActualExpense, ExtraCost, HotelRoom, Trip } from '@/lib/types';
 import {
   buildPlannedSnapshotItems,
   calculatePlannedTotals,
   inferMealSlot,
 } from '@/lib/travel-helpers';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 
 interface TravelBudgetModalProps {
   trip: Trip;
@@ -14,8 +15,10 @@ interface TravelBudgetModalProps {
   onUpdateTrip: (updated: Trip) => void;
 }
 
+let budgetIdSeq = 0;
 function nextBudgetId(prefix: string): string {
-  return `${prefix}-${Date.now()}`;
+  budgetIdSeq += 1;
+  return `${prefix}-${Date.now()}-${budgetIdSeq}`;
 }
 
 export default function TravelBudgetModal({
@@ -77,6 +80,21 @@ export default function TravelBudgetModal({
   }
 
   const [activeTab, setActiveTab] = useState<'planned' | 'actual'>('planned');
+  const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
+  const dialogProps = useDialogA11y();
+
+  function setRawInputValue(key: string, val: string) {
+    setRawInputs((prev) => ({ ...prev, [key]: val }));
+  }
+
+  function clearRawInputValue(key: string) {
+    setRawInputs((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
 
   // Add room form state
   const [roomName, setRoomName] = useState('');
@@ -96,9 +114,9 @@ export default function TravelBudgetModal({
   const [actPayer, setActPayer] = useState('');
   const [actNote, setActNote] = useState('');
 
-  const totals = calculatePlannedTotals(trip);
-  const hotelRooms = trip.hotelRooms || [];
-  const actuals = trip.actualExpenses || [];
+  const totals = useMemo(() => calculatePlannedTotals(trip), [trip]);
+  const hotelRooms = useMemo(() => trip.hotelRooms || [], [trip.hotelRooms]);
+  const actuals = useMemo(() => trip.actualExpenses || [], [trip.actualExpenses]);
 
   function syncHotelRooms(nextRooms: HotelRoom[], immediate = true) {
     const nextHotelCost = nextRooms.reduce((sum, r) => {
@@ -147,7 +165,7 @@ export default function TravelBudgetModal({
     const nextRooms = hotelRooms.map((r) => {
       if (r.id !== roomId) return r;
       if (field === 'name') {
-        return { ...r, name: rawVal.trim() || r.name };
+        return { ...r, name: rawVal };
       }
       if (field === 'quantity') {
         return { ...r, quantity: Math.max(1, parseInt(rawVal, 10) || 1) };
@@ -233,7 +251,7 @@ export default function TravelBudgetModal({
         };
       }
       return {
-        id: `act-${Date.now()}-${idx}`,
+        id: nextBudgetId(`act-${idx}`),
         sourceKey: pi.sourceKey,
         name: pi.name,
         category: pi.category,
@@ -289,7 +307,7 @@ export default function TravelBudgetModal({
         payers: [
           ...payers,
           {
-            id: `pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            id: nextBudgetId('pay'),
             name: `Người ${payers.length + 1}`,
             amount: remaining,
             note: '',
@@ -363,33 +381,42 @@ export default function TravelBudgetModal({
   }
 
   // Group food places by day
-  const foodDayGroups: Record<string, typeof totals.foodPlaces> = {};
-  totals.foodPlaces.forEach((p) => {
-    const d = p.day || 'Ngày 1';
-    if (!foodDayGroups[d]) foodDayGroups[d] = [];
-    foodDayGroups[d].push(p);
-  });
+  const { foodDayGroups, sortedFoodDays } = useMemo(() => {
+    const groups: Record<string, typeof totals.foodPlaces> = {};
+    totals.foodPlaces.forEach((p) => {
+      const d = p.day || 'Ngày 1';
+      if (!groups[d]) groups[d] = [];
+      groups[d].push(p);
+    });
+    const days = Object.keys(groups).sort((a, b) =>
+      a.localeCompare(b, 'vi', { numeric: true })
+    );
+    return { foodDayGroups: groups, sortedFoodDays: days };
+  }, [totals.foodPlaces]);
   const mealOrder: Record<string, number> = {
     Sáng: 1,
     Trưa: 2,
     Tối: 3,
     Khác: 4,
   };
-  const sortedFoodDays = Object.keys(foodDayGroups).sort((a, b) =>
-    a.localeCompare(b, 'vi', { numeric: true })
-  );
 
   // Actual KPIs
-  const actualSum = actuals.reduce((s, a) => s + (Number(a.actualAmount) || 0), 0);
-  const diff = actualSum - totals.grandTotal;
-  const actualPerPerson = Math.round(actualSum / totals.peopleCount);
-  const byPayer: Record<string, number> = {};
-  actuals.forEach((a) => {
-    (a.payers || []).forEach((p) => {
-      const pName = (p.name || 'Chưa rõ').trim() || 'Chưa rõ';
-      byPayer[pName] = (byPayer[pName] || 0) + (Number(p.amount) || 0);
+  const { actualSum, diff, actualPerPerson, byPayer } = useMemo(() => {
+    const sum = actuals.reduce((s, a) => s + (Number(a.actualAmount) || 0), 0);
+    const payerMap: Record<string, number> = {};
+    actuals.forEach((a) => {
+      (a.payers || []).forEach((p) => {
+        const pName = (p.name || 'Chưa rõ').trim() || 'Chưa rõ';
+        payerMap[pName] = (payerMap[pName] || 0) + (Number(p.amount) || 0);
+      });
     });
-  });
+    return {
+      actualSum: sum,
+      diff: sum - totals.grandTotal,
+      actualPerPerson: Math.round(sum / totals.peopleCount),
+      byPayer: payerMap,
+    };
+  }, [actuals, totals.grandTotal, totals.peopleCount]);
 
   return (
     <div
@@ -398,7 +425,10 @@ export default function TravelBudgetModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5"
+      >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
@@ -471,13 +501,19 @@ export default function TravelBudgetModal({
                     type="number"
                     min={1}
                     max={100}
-                    value={totals.peopleCount}
-                    onChange={(e) =>
-                      scheduleTripUpdate({
-                        ...trip,
-                        peopleCount: Math.max(1, parseInt(e.target.value, 10) || 1),
-                      })
-                    }
+                    value={rawInputs['people'] ?? String(totals.peopleCount)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRawInputValue('people', val);
+                      const parsed = parseInt(val, 10);
+                      if (Number.isFinite(parsed) && parsed >= 1) {
+                        scheduleTripUpdate({
+                          ...trip,
+                          peopleCount: Math.min(100, parsed),
+                        });
+                      }
+                    }}
+                    onBlur={() => clearRawInputValue('people')}
                     className="w-24 px-3 py-1.5 rounded-lg bg-matte-900 border border-white/15 text-base font-mono font-extrabold text-white focus:outline-none focus:border-sport-orange"
                   />
                   <span className="text-xs text-gray-400 font-semibold">người</span>
@@ -546,10 +582,15 @@ export default function TravelBudgetModal({
                           <input
                             type="number"
                             min={1}
-                            value={qty}
-                            onChange={(e) =>
-                              handleUpdateRoom(r.id, 'quantity', e.target.value)
-                            }
+                            value={rawInputs[`room-${r.id}-qty`] ?? String(qty)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setRawInputValue(`room-${r.id}-qty`, val);
+                              if (val.trim() !== '') {
+                                handleUpdateRoom(r.id, 'quantity', val);
+                              }
+                            }}
+                            onBlur={() => clearRawInputValue(`room-${r.id}-qty`)}
                             className="w-full px-2 py-1.5 rounded-lg bg-matte-850 border border-white/10 text-xs font-mono font-bold text-white focus:outline-none"
                           />
                           <span className="text-[10px] text-gray-400 shrink-0">
@@ -560,10 +601,15 @@ export default function TravelBudgetModal({
                           <input
                             type="number"
                             min={1}
-                            value={nights}
-                            onChange={(e) =>
-                              handleUpdateRoom(r.id, 'nights', e.target.value)
-                            }
+                            value={rawInputs[`room-${r.id}-nights`] ?? String(nights)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setRawInputValue(`room-${r.id}-nights`, val);
+                              if (val.trim() !== '') {
+                                handleUpdateRoom(r.id, 'nights', val);
+                              }
+                            }}
+                            onBlur={() => clearRawInputValue(`room-${r.id}-nights`)}
                             className="w-full px-2 py-1.5 rounded-lg bg-matte-850 border border-white/10 text-xs font-mono font-bold text-white focus:outline-none"
                           />
                           <span className="text-[10px] text-gray-400 shrink-0">
@@ -574,10 +620,15 @@ export default function TravelBudgetModal({
                           type="number"
                           min={0}
                           step={50000}
-                          value={price}
-                          onChange={(e) =>
-                            handleUpdateRoom(r.id, 'pricePerRoom', e.target.value)
-                          }
+                          value={rawInputs[`room-${r.id}-price`] ?? String(price)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRawInputValue(`room-${r.id}-price`, val);
+                            if (val.trim() !== '') {
+                              handleUpdateRoom(r.id, 'pricePerRoom', val);
+                            }
+                          }}
+                          onBlur={() => clearRawInputValue(`room-${r.id}-price`)}
                           title="Đơn giá / phòng / đêm"
                           className="sm:col-span-2 px-2 py-1.5 rounded-lg bg-matte-850 border border-white/10 text-xs font-mono font-bold text-rose-300 focus:outline-none"
                         />
@@ -1014,14 +1065,18 @@ export default function TravelBudgetModal({
                               type="number"
                               min={0}
                               step={10000}
-                              value={Number(a.actualAmount || 0)}
-                              onChange={(e) =>
-                                updateActualField(
-                                  a.id,
-                                  'actualAmount',
-                                  e.target.value
-                                )
+                              value={
+                                rawInputs[`act-${a.id}-amt`] ??
+                                String(Number(a.actualAmount || 0))
                               }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setRawInputValue(`act-${a.id}-amt`, val);
+                                if (val.trim() !== '') {
+                                  updateActualField(a.id, 'actualAmount', val);
+                                }
+                              }}
+                              onBlur={() => clearRawInputValue(`act-${a.id}-amt`)}
                               className="w-36 px-2.5 py-1.5 rounded-lg bg-matte-900 border border-emerald-500/30 text-xs font-mono font-extrabold text-emerald-400 focus:outline-none focus:border-emerald-400"
                             />
                           </div>
@@ -1049,11 +1104,41 @@ export default function TravelBudgetModal({
                       </div>
 
                       <div className="pt-2 border-t border-white/5 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                            <i className="fa-solid fa-hand-holding-dollar text-sport-orange mr-1" />
-                            Người thanh toán ({payers.length})
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                              <i className="fa-solid fa-hand-holding-dollar text-sport-orange mr-1" />
+                              Người thanh toán ({payers.length})
+                            </span>
+                            {payers.length > 0 && (() => {
+                              const paidTotal = payers.reduce(
+                                (s, p) => s + (Number(p.amount) || 0),
+                                0
+                              );
+                              const payerDiff =
+                                (Number(a.actualAmount) || 0) - paidTotal;
+                              if (payerDiff === 0) {
+                                return (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-400">
+                                    Khớp tổng
+                                  </span>
+                                );
+                              }
+                              return (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
+                                    payerDiff > 0
+                                      ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                      : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                                  }`}
+                                >
+                                  {payerDiff > 0
+                                    ? `Còn thiếu ${payerDiff.toLocaleString('vi-VN')} VNĐ`
+                                    : `Vượt ${Math.abs(payerDiff).toLocaleString('vi-VN')} VNĐ`}
+                                </span>
+                              );
+                            })()}
+                          </div>
                           <button
                             type="button"
                             onClick={() => addPayerToActual(a.id)}
@@ -1089,14 +1174,24 @@ export default function TravelBudgetModal({
                                     type="number"
                                     min={0}
                                     step={10000}
-                                    value={Number(p.amount || 0)}
-                                    onChange={(e) =>
-                                      updateActualPayer(
-                                        a.id,
-                                        p.id,
-                                        'amount',
-                                        e.target.value
-                                      )
+                                    value={
+                                      rawInputs[`payer-${p.id}-amt`] ??
+                                      String(Number(p.amount || 0))
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setRawInputValue(`payer-${p.id}-amt`, val);
+                                      if (val.trim() !== '') {
+                                        updateActualPayer(
+                                          a.id,
+                                          p.id,
+                                          'amount',
+                                          val
+                                        );
+                                      }
+                                    }}
+                                    onBlur={() =>
+                                      clearRawInputValue(`payer-${p.id}-amt`)
                                     }
                                     className="w-28 px-2 py-1 rounded-md bg-matte-850 border border-white/10 text-xs font-mono font-bold text-emerald-400 focus:outline-none"
                                   />

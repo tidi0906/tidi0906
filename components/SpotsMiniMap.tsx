@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type LType from 'leaflet';
 import type { SpotPoolItem, Trip } from '@/lib/types';
+import { hasValidCoords } from '@/lib/travel-helpers';
 import {
   getMapTileConfig,
   reverseGeocodeGeoapify,
@@ -62,6 +63,7 @@ export default function SpotsMiniMap({
 
   useEffect(() => {
     let mounted = true;
+    let initTimer: ReturnType<typeof setTimeout> | null = null;
     async function init() {
       if (!containerRef.current || mapRef.current) return;
       const L = (await import('leaflet')).default;
@@ -74,7 +76,7 @@ export default function SpotsMiniMap({
       );
       mapRef.current = map;
       markersLayerRef.current = L.layerGroup().addTo(map);
-      setTimeout(() => map.invalidateSize(), 120);
+      initTimer = setTimeout(() => map.invalidateSize(), 120);
 
       map.on('click', async (e: LType.LeafletMouseEvent) => {
         if (!pickModeRef.current || !mapRef.current || !leafletRef.current) return;
@@ -120,6 +122,7 @@ export default function SpotsMiniMap({
     init();
     return () => {
       mounted = false;
+      if (initTimer) clearTimeout(initTimer);
       setMapReady(false);
       if (mapRef.current) {
         mapRef.current.remove();
@@ -158,7 +161,7 @@ export default function SpotsMiniMap({
     markerRefs.current = {};
     const bounds: [number, number][] = [];
 
-    if (trip.baseHotel?.lat && trip.baseHotel?.lon) {
+    if (hasValidCoords(trip.baseHotel)) {
       const hotelIcon = L.divIcon({
         className: 'custom-hotel-pin',
         html: '<div style="width:34px;height:34px;border-radius:50%;background:#f43f5e;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(244,63,94,0.65);color:#fff;font-size:14px;"><i class="fa-solid fa-hotel"></i></div>',
@@ -182,7 +185,7 @@ export default function SpotsMiniMap({
 
     const spots: SpotPoolItem[] = Array.isArray(trip.spotPool) ? trip.spotPool : [];
     const filtered = spots.filter((p) => {
-      if (!p.lat || !p.lon) return false;
+      if (!hasValidCoords(p)) return false;
       const isFood = (p.tag || 'Vui chơi') === 'Ăn uống';
       if (filter === 'play') return !isFood;
       if (filter === 'food') return isFood;
@@ -190,7 +193,7 @@ export default function SpotsMiniMap({
     });
 
     filtered.forEach((p) => {
-      if (!p.lat || !p.lon) return;
+      if (!hasValidCoords(p)) return;
       const isFood = (p.tag || 'Vui chơi') === 'Ăn uống';
       const bg = isFood ? '#f59e0b' : '#38bdf8';
       const iconCls = isFood ? 'fa-utensils' : 'fa-location-dot';

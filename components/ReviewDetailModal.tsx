@@ -1,8 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { FALLBACK_IMAGE, hydrateReviewDefaults } from '@/lib/default-data';
 import { readAndCompressImageFile } from '@/lib/image-upload';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 import {
   buildMonthlyPricesForYear,
   buildMonthlySalesForYear,
@@ -32,65 +34,81 @@ export default function ReviewDetailModal({
   onOpenCompare,
   onOpenAddVariant,
 }: ReviewDetailModalProps) {
-  const hydrated = hydrateReviewDefaults(review);
+  const hydrated = hydrateReviewDefaults(review, { seed: false });
   const variants = ensureReviewVariants(hydrated);
 
   const [variantIdx, setVariantIdx] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [priceYearChoice, setPriceYearChoice] = useState('all');
   const [salesYearChoice, setSalesYearChoice] = useState('all');
+  const dialogProps = useDialogA11y();
 
   const safeIdx = variantIdx >= 0 && variantIdx < variants.length ? variantIdx : 0;
   const activeVar = getActiveVariant(hydrated, safeIdx);
 
-  // Inline Edit Draft State
+  // Inline Edit Draft State (avoid materializing UI fallback labels like 'Đang cập nhật')
   const [draft, setDraft] = useState({
     name: hydrated.name,
     segment: hydrated.segment,
-    country: hydrated.country || 'Việt Nam',
+    country: hydrated.country || '',
     year: String(hydrated.year),
     score: String(activeVar.score),
-    image: activeVar.image || hydrated.image || '',
+    image: variants[safeIdx]?.image || review.image || '',
     hp: activeVar.hp,
     engine: activeVar.engine,
     drivetrain: activeVar.drivetrain,
     fuel: activeVar.fuel,
     price: activeVar.price,
-    dimensions: hydrated.chassis?.dimensions || 'Đang cập nhật',
-    wheelbase: hydrated.chassis?.wheelbase || 'Đang cập nhật',
-    clearance: hydrated.chassis?.clearance || 'Đang cập nhật',
-    weight: hydrated.chassis?.weight || 'Đang cập nhật',
-    trunk: hydrated.chassis?.trunk || 'Đang cập nhật',
+    dimensions: hydrated.chassis?.dimensions || '',
+    wheelbase: hydrated.chassis?.wheelbase || '',
+    clearance: hydrated.chassis?.clearance || '',
+    weight: hydrated.chassis?.weight || '',
+    trunk: hydrated.chassis?.trunk || '',
     fuelCombined: activeVar.fuelDetail?.combined || activeVar.fuel || '',
-    fuelUrban: activeVar.fuelDetail?.urban || 'Đang cập nhật',
-    fuelHighway: activeVar.fuelDetail?.highway || 'Đang cập nhật',
+    fuelUrban: activeVar.fuelDetail?.urban || '',
+    fuelHighway: activeVar.fuelDetail?.highway || '',
     featuresText: (activeVar.features || []).join('\n'),
     prosText: (activeVar.pros || []).join('\n'),
     consText: (activeVar.cons || []).join('\n'),
     comment: activeVar.comment || '',
   });
 
+  useEffect(() => {
+    if (!isEditing) return;
+    function onKeyDownCapture(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        if (confirm('Bạn đang chỉnh sửa dở. Hủy các thay đổi chưa lưu?')) {
+          setIsEditing(false);
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDownCapture, true);
+    return () => window.removeEventListener('keydown', onKeyDownCapture, true);
+  }, [isEditing]);
+
   function startEditMode() {
     setDraft({
       name: hydrated.name,
       segment: hydrated.segment,
-      country: hydrated.country || 'Việt Nam',
+      country: hydrated.country || '',
       year: String(hydrated.year),
       score: String(activeVar.score),
-      image: activeVar.image || hydrated.image || '',
+      image: variants[safeIdx]?.image || review.image || '',
       hp: activeVar.hp,
       engine: activeVar.engine,
       drivetrain: activeVar.drivetrain,
       fuel: activeVar.fuel,
       price: activeVar.price,
-      dimensions: hydrated.chassis?.dimensions || 'Đang cập nhật',
-      wheelbase: hydrated.chassis?.wheelbase || 'Đang cập nhật',
-      clearance: hydrated.chassis?.clearance || 'Đang cập nhật',
-      weight: hydrated.chassis?.weight || 'Đang cập nhật',
-      trunk: hydrated.chassis?.trunk || 'Đang cập nhật',
+      dimensions: hydrated.chassis?.dimensions || '',
+      wheelbase: hydrated.chassis?.wheelbase || '',
+      clearance: hydrated.chassis?.clearance || '',
+      weight: hydrated.chassis?.weight || '',
+      trunk: hydrated.chassis?.trunk || '',
       fuelCombined: activeVar.fuelDetail?.combined || activeVar.fuel || '',
-      fuelUrban: activeVar.fuelDetail?.urban || 'Đang cập nhật',
-      fuelHighway: activeVar.fuelDetail?.highway || 'Đang cập nhật',
+      fuelUrban: activeVar.fuelDetail?.urban || '',
+      fuelHighway: activeVar.fuelDetail?.highway || '',
       featuresText: (activeVar.features || []).join('\n'),
       prosText: (activeVar.pros || []).join('\n'),
       consText: (activeVar.cons || []).join('\n'),
@@ -146,44 +164,44 @@ export default function ReviewDetailModal({
         comment: draft.comment.trim() || v.comment,
         fuelDetail: {
           combined: draft.fuelCombined.trim() || draft.fuel.trim(),
-          urban: draft.fuelUrban.trim() || 'Đang cập nhật',
-          highway: draft.fuelHighway.trim() || 'Đang cập nhật',
+          urban: draft.fuelUrban.trim() || undefined,
+          highway: draft.fuelHighway.trim() || undefined,
         },
       };
     });
 
     const updated: CarReview = {
-      ...hydrated,
-      name: draft.name.trim() || hydrated.name,
-      segment: draft.segment || hydrated.segment,
-      country: draft.country || hydrated.country || 'Việt Nam',
+      ...review,
+      name: draft.name.trim() || review.name,
+      segment: draft.segment || review.segment,
+      country: draft.country.trim() || review.country,
       year: nextYear,
       chassis: {
-        dimensions: draft.dimensions.trim() || 'Đang cập nhật',
-        wheelbase: draft.wheelbase.trim() || 'Đang cập nhật',
-        clearance: draft.clearance.trim() || 'Đang cập nhật',
-        weight: draft.weight.trim() || 'Đang cập nhật',
-        trunk: draft.trunk.trim() || 'Đang cập nhật',
+        dimensions: draft.dimensions.trim() || undefined,
+        wheelbase: draft.wheelbase.trim() || undefined,
+        clearance: draft.clearance.trim() || undefined,
+        weight: draft.weight.trim() || undefined,
+        trunk: draft.trunk.trim() || undefined,
       },
       variants: nextVariants,
       ...(safeIdx === 0
         ? {
-            image: draft.image.trim() || hydrated.image,
+            image: draft.image.trim() || review.image,
             score: nextScore,
-            hp: draft.hp.trim() || hydrated.hp,
-            engine: draft.engine || hydrated.engine,
-            drivetrain: draft.drivetrain.trim() || hydrated.drivetrain,
-            fuel: draft.fuel.trim() || hydrated.fuel,
-            price: draft.price.trim() || hydrated.price,
+            hp: draft.hp.trim() || review.hp,
+            engine: draft.engine || review.engine,
+            drivetrain: draft.drivetrain.trim() || review.drivetrain,
+            fuel: draft.fuel.trim() || review.fuel,
+            price: draft.price.trim() || review.price,
             fuelDetail: {
               combined: draft.fuelCombined.trim() || draft.fuel.trim(),
-              urban: draft.fuelUrban.trim() || 'Đang cập nhật',
-              highway: draft.fuelHighway.trim() || 'Đang cập nhật',
+              urban: draft.fuelUrban.trim() || undefined,
+              highway: draft.fuelHighway.trim() || undefined,
             },
             features,
             pros,
             cons,
-            comment: draft.comment.trim() || hydrated.comment,
+            comment: draft.comment.trim() || review.comment,
           }
         : {}),
     };
@@ -201,7 +219,27 @@ export default function ReviewDetailModal({
     if (safeIdx >= nextVariants.length) {
       setVariantIdx(nextVariants.length - 1);
     }
-    await onUpdateReview({ ...hydrated, variants: nextVariants });
+    const primary = nextVariants[0];
+    await onUpdateReview({
+      ...review,
+      variants: nextVariants,
+      ...(idx === 0 && primary
+        ? {
+            price: primary.price || review.price,
+            hp: primary.hp || review.hp,
+            engine: primary.engine || review.engine,
+            drivetrain: primary.drivetrain || review.drivetrain,
+            fuel: primary.fuel || review.fuel,
+            score: primary.score !== undefined ? primary.score : review.score,
+            image: primary.image || review.image,
+            features: primary.features || review.features,
+            pros: primary.pros || review.pros,
+            cons: primary.cons || review.cons,
+            comment: primary.comment || review.comment,
+            priceHistory: primary.priceHistory || review.priceHistory,
+          }
+        : {}),
+    });
   }
 
   async function updateYearlyPrice(
@@ -388,23 +426,29 @@ export default function ReviewDetailModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !isEditing) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl"
+      >
         {/* Cover Header */}
         <div className="relative h-56 sm:h-72 w-full overflow-hidden">
-          <img
+          <Image
             src={
               (isEditing ? draft.image : activeVar.image) ||
               hydrated.image ||
               FALLBACK_IMAGE
             }
             onError={(e) => {
+              e.currentTarget.onerror = null;
               e.currentTarget.src = FALLBACK_IMAGE;
             }}
             alt={hydrated.name}
-            className="w-full h-full object-cover"
+            fill
+            sizes="(max-width: 768px) 100vw, 896px"
+            className="object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-matte-900/45 to-transparent" />
 
@@ -1274,7 +1318,7 @@ export default function ReviewDetailModal({
                       ? activeVar.features
                       : ['Chưa có thông tin đặc điểm nổi bật']
                     ).map((f, i) => (
-                      <li key={i} className="flex items-start gap-2">
+                      <li key={`${i}-${f.slice(0, 16)}`} className="flex items-start gap-2">
                         <i className="fa-solid fa-angle-right text-sport-orange mt-1 shrink-0" />
                         <span>{f}</span>
                       </li>
@@ -1305,7 +1349,7 @@ export default function ReviewDetailModal({
               ) : (
                 <ul className="space-y-1.5 text-xs sm:text-sm text-gray-200">
                   {(activeVar.pros || []).map((p, i) => (
-                    <li key={i} className="flex items-start gap-2">
+                    <li key={`${i}-${p.slice(0, 16)}`} className="flex items-start gap-2">
                       <i className="fa-solid fa-check text-emerald-400 mt-1 shrink-0" />
                       <span>{p}</span>
                     </li>
@@ -1332,7 +1376,7 @@ export default function ReviewDetailModal({
               ) : (
                 <ul className="space-y-1.5 text-xs sm:text-sm text-gray-200">
                   {(activeVar.cons || []).map((c, i) => (
-                    <li key={i} className="flex items-start gap-2">
+                    <li key={`${i}-${c.slice(0, 16)}`} className="flex items-start gap-2">
                       <i className="fa-solid fa-xmark text-rose-400 mt-1 shrink-0" />
                       <span>{c}</span>
                     </li>

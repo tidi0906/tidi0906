@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculatePlannedTotals } from '../lib/travel-helpers.ts';
 import {
+  ensureReviewVariants,
+  parsePriceToMillion,
+} from '../lib/review-helpers.ts';
+import {
   hydrateReviewDefaults,
   hydrateTripDefaults,
 } from '../lib/default-data.ts';
@@ -113,6 +117,37 @@ test('calculatePlannedTotals handles null trip gracefully', () => {
   const totals = calculatePlannedTotals(null);
   assert.equal(totals.grandTotal, 0);
   assert.equal(totals.peopleCount, 1);
+});
+
+test('parsePriceToMillion handles tỷ, triệu, and raw VND accurately', () => {
+  assert.equal(parsePriceToMillion('1.25 tỷ'), 1250);
+  assert.equal(parsePriceToMillion('1,2 tỷ'), 1200);
+  assert.equal(parsePriceToMillion('650 triệu'), 650);
+  assert.equal(parsePriceToMillion('650000000'), 650);
+});
+
+test('ensureReviewVariants does not mutate input review object', () => {
+  const rev: CarReview = {
+    id: 'r-1',
+    name: 'Test Car',
+    year: 2025,
+    segment: 'Sedan hạng B',
+    engine: '1.5L',
+    score: 8.5,
+    image: '',
+    hp: '113 hp',
+    drivetrain: 'FWD',
+    fuel: '6L/100km',
+    price: '550 triệu',
+    priceHistory: [],
+    variants: [],
+    pros: ['Êm'],
+    cons: ['Ồn'],
+    comment: 'Ổn',
+  };
+  const variants = ensureReviewVariants(rev);
+  assert.equal(variants.length, 1);
+  assert.equal(rev.variants.length, 0);
 });
 
 void (null as unknown as CarReview);

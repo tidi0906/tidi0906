@@ -1,14 +1,18 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { FALLBACK_IMAGE, hydrateReviewDefaults } from '@/lib/default-data';
 import { readAndCompressImageFile } from '@/lib/image-upload';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 import {
   COUNTRIES,
+  DEFAULT_NEW_CAR_PRICE_MILLION,
   DRIVETRAINS,
   ENGINES,
   getAllVariantOptions,
   parsePriceHistoryInput,
+  parsePriceToMillion,
   SEGMENTS,
 } from '@/lib/review-helpers';
 import type { CarReview, CarVariant } from '@/lib/types';
@@ -41,6 +45,7 @@ export function AddReviewModal({
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const dialogProps = useDialogA11y();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,7 +129,10 @@ export function AddReviewModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6"
+      >
         <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-sport-cyan/20 text-sport-cyanBright flex items-center justify-center">
@@ -474,6 +482,7 @@ export function AddVariantModal({
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const dialogProps = useDialogA11y();
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -492,9 +501,10 @@ export function AddVariantModal({
     setIsSubmitting(true);
     setSubmitError(null);
     const vScore = Math.min(10, Math.max(1, parseFloat(score) || 8.5));
-    const priceNum = parseInt(String(price).replace(/\D/g, ''), 10) || 650;
-    const baseMillion =
-      priceNum > 10000 ? Math.round(priceNum / 1000000) : priceNum;
+    const baseMillion = parsePriceToMillion(
+      price,
+      DEFAULT_NEW_CAR_PRICE_MILLION
+    );
 
     const newVariant: CarVariant = {
       name: name.trim(),
@@ -558,7 +568,10 @@ export function AddVariantModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6"
+      >
         <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-sport-orange/20 text-sport-orange flex items-center justify-center">
@@ -729,11 +742,15 @@ export function AddVariantModal({
               </label>
             </div>
             {image && (
-              <img
-                src={image}
-                alt="Preview"
-                className="mt-2.5 h-28 w-48 object-cover rounded-xl border border-white/15"
-              />
+              <div className="relative mt-2.5 h-28 w-48 overflow-hidden rounded-xl border border-white/15">
+                <Image
+                  src={image}
+                  alt="Preview"
+                  fill
+                  sizes="192px"
+                  className="object-cover"
+                />
+              </div>
             )}
           </div>
 
@@ -842,6 +859,7 @@ export function CompareModal({
   const [varB, setVarB] = useState<string>(
     carVariants[1]?.key || allOptions[1]?.key || carVariants[0]?.key || ''
   );
+  const dialogProps = useDialogA11y();
 
   if (!reviews.length) return null;
 
@@ -865,7 +883,10 @@ export function CompareModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10 mb-5">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-sport-orange/20 text-sport-orange flex items-center justify-center">
@@ -1079,13 +1100,16 @@ export function CompareModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-matte-900/60 border-b border-white/10">
                       <div className="rounded-xl overflow-hidden border border-sport-cyan/30 bg-matte-900">
                         <div className="relative h-40 overflow-hidden">
-                          <img
+                          <Image
                             src={carImg}
                             onError={(e) => {
+                              e.currentTarget.onerror = null;
                               e.currentTarget.src = FALLBACK_IMAGE;
                             }}
                             alt={selectedCar.name}
-                            className="w-full h-full object-cover"
+                            fill
+                            sizes="(max-width: 640px) 100vw, 400px"
+                            className="object-cover"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-transparent to-transparent" />
                           <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-sport-cyan text-matte-950 text-[11px] font-extrabold">
@@ -1104,13 +1128,16 @@ export function CompareModal({
 
                       <div className="rounded-xl overflow-hidden border border-sport-orange/30 bg-matte-900">
                         <div className="relative h-40 overflow-hidden">
-                          <img
+                          <Image
                             src={carImg}
                             onError={(e) => {
+                              e.currentTarget.onerror = null;
                               e.currentTarget.src = FALLBACK_IMAGE;
                             }}
                             alt={selectedCar.name}
-                            className="w-full h-full object-cover"
+                            fill
+                            sizes="(max-width: 640px) 100vw, 400px"
+                            className="object-cover"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-transparent to-transparent" />
                           <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-sport-orange text-white text-[11px] font-extrabold">
@@ -1251,13 +1278,16 @@ export function CompareModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-matte-900/60 border-b border-white/10">
                     <div className="rounded-xl overflow-hidden border border-sport-cyan/40 bg-matte-900">
                       <div className="relative h-44 overflow-hidden">
-                        <img
+                        <Image
                           src={imgA}
                           onError={(e) => {
+                            e.currentTarget.onerror = null;
                             e.currentTarget.src = FALLBACK_IMAGE;
                           }}
                           alt={optA.label}
-                          className="w-full h-full object-cover"
+                          fill
+                          sizes="(max-width: 640px) 100vw, 400px"
+                          className="object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-transparent to-transparent" />
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-sport-cyan text-matte-950 text-[11px] font-extrabold">
@@ -1279,13 +1309,16 @@ export function CompareModal({
 
                     <div className="rounded-xl overflow-hidden border border-sport-orange/40 bg-matte-900">
                       <div className="relative h-44 overflow-hidden">
-                        <img
+                        <Image
                           src={imgB}
                           onError={(e) => {
+                            e.currentTarget.onerror = null;
                             e.currentTarget.src = FALLBACK_IMAGE;
                           }}
                           alt={optB.label}
-                          className="w-full h-full object-cover"
+                          fill
+                          sizes="(max-width: 640px) 100vw, 400px"
+                          className="object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-transparent to-transparent" />
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-sport-orange text-white text-[11px] font-extrabold">

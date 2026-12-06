@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminToken } from '@/lib/admin-auth';
+import { serverErrorResponse } from '@/lib/api-server-utils';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import {
   DEFAULT_REVIEWS,
@@ -43,14 +44,14 @@ export async function POST(request: NextRequest) {
         .from('trips')
         .upsert(seededTrips, { onConflict: 'id' });
       if (upTripsErr) {
-        return NextResponse.json({ error: upTripsErr.message }, { status: 500 });
+        return serverErrorResponse('reset:trips-upsert', upTripsErr);
       }
 
       const { error: upRevsErr } = await supabase
         .from('reviews')
         .upsert(seededReviews, { onConflict: 'id' });
       if (upRevsErr) {
-        return NextResponse.json({ error: upRevsErr.message }, { status: 500 });
+        return serverErrorResponse('reset:reviews-upsert', upRevsErr);
       }
 
       const seededTripIds = new Set(seededTrips.map((t) => t.id));
@@ -77,7 +78,6 @@ export async function POST(request: NextRequest) {
       reviews: seededReviews.map((r) => r.data),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('reset', err);
   }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
@@ -78,16 +79,24 @@ export default function ReviewSection({
       if (e.key === 'Escape') {
         if (showAddVariantModal) {
           setShowAddVariantModal(false);
-        } else {
-          closeDetail();
+        } else if (showAddReviewModal) {
           setShowAddReviewModal(false);
+        } else if (showCompareModal) {
           setShowCompareModal(false);
+        } else if (detailReviewId) {
+          closeDetail();
         }
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showAddVariantModal, closeDetail]);
+  }, [
+    showAddVariantModal,
+    showAddReviewModal,
+    showCompareModal,
+    detailReviewId,
+    closeDetail,
+  ]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filtered = reviews.filter((rev) => {
@@ -256,17 +265,28 @@ export default function ReviewSection({
           filtered.map((rev) => (
             <article
               key={rev.id}
+              role="button"
+              tabIndex={0}
               onClick={() => openDetail(rev.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openDetail(rev.id);
+                }
+              }}
               className="group flex flex-col rounded-2xl bg-matte-900 border border-white/10 overflow-hidden hover:border-sport-cyan/60 hover:shadow-glow-cyan transition-all duration-300 cursor-pointer"
             >
               <div className="relative h-56 overflow-hidden">
-                <img
+                <Image
                   src={rev.image || FALLBACK_IMAGE}
                   onError={(e) => {
+                    e.currentTarget.onerror = null;
                     e.currentTarget.src = FALLBACK_IMAGE;
                   }}
                   alt={rev.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-matte-900/35 to-transparent" />
 

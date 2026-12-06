@@ -5,6 +5,7 @@ import {
   registerTokenPrompter,
   setAdminToken,
 } from '@/lib/admin-token-client';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 
 export default function AdminTokenModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -13,17 +14,24 @@ export default function AdminTokenModal() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const resolverRef = useRef<((val: string | null) => void) | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dialogProps = useDialogA11y();
 
   useEffect(() => {
-    return registerTokenPrompter((msg) => {
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
+    const unregister = registerTokenPrompter((msg) => {
       return new Promise<string | null>((resolve) => {
         resolverRef.current = resolve;
         setTokenInput('');
         setErrorMsg(msg || null);
         setIsOpen(true);
-        setTimeout(() => inputRef.current?.focus(), 60);
+        if (focusTimer) clearTimeout(focusTimer);
+        focusTimer = setTimeout(() => inputRef.current?.focus(), 60);
       });
     });
+    return () => {
+      if (focusTimer) clearTimeout(focusTimer);
+      unregister();
+    };
   }, []);
 
   function handleCancel() {
@@ -55,7 +63,10 @@ export default function AdminTokenModal() {
         if (e.target === e.currentTarget) handleCancel();
       }}
     >
-      <div className="modal-enter relative w-full max-w-md rounded-2xl bg-matte-900 border border-sport-orange/40 shadow-2xl p-5 sm:p-6 space-y-4">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-md rounded-2xl bg-matte-900 border border-sport-orange/40 shadow-2xl p-5 sm:p-6 space-y-4"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sport-orange/20 text-sport-orange flex items-center justify-center shrink-0">

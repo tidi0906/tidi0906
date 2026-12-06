@@ -1,9 +1,11 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
 import { readAndCompressImageFile } from '@/lib/image-upload';
 import { calculatePlannedTotals, getTripDayPlans } from '@/lib/travel-helpers';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 import type { DayPlan, Trip } from '@/lib/types';
 
 export function TripDetailModal({
@@ -20,6 +22,7 @@ export function TripDetailModal({
   const [isEditingItinerary, setIsEditingItinerary] = useState(false);
   const [draftDays, setDraftDays] = useState<DayPlan[]>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
+  const dialogProps = useDialogA11y();
 
   const { grandTotal: totalCost } = calculatePlannedTotals(trip);
 
@@ -77,16 +80,22 @@ export function TripDetailModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl"
+      >
         {/* Cover Image Header */}
         <div className="relative h-56 sm:h-64 w-full overflow-hidden">
-          <img
+          <Image
             src={trip.image || FALLBACK_IMAGE}
             onError={(e) => {
+              e.currentTarget.onerror = null;
               e.currentTarget.src = FALLBACK_IMAGE;
             }}
             alt={trip.title}
-            className="w-full h-full object-cover"
+            fill
+            sizes="(max-width: 768px) 100vw, 768px"
+            className="object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-matte-900/50 to-transparent" />
           <label
@@ -174,7 +183,7 @@ export function TripDetailModal({
               {isEditingItinerary
                 ? draftDays.map((item, idx) => (
                     <div
-                      key={idx}
+                      key={`${item.day}-${idx}`}
                       className="p-4 rounded-xl bg-matte-850 border border-sport-cyan/40 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -277,7 +286,7 @@ export function TripDetailModal({
               ) : (
                 checklist.map((item, idx) => (
                   <label
-                    key={idx}
+                    key={`${idx}-${item.text.slice(0, 16)}`}
                     className={`flex items-center justify-between gap-2 p-3 rounded-xl bg-matte-850 border cursor-pointer hover:border-white/20 transition-colors ${
                       item.done
                         ? 'border-sport-cyan/40 bg-sport-cyan/5'
@@ -367,6 +376,7 @@ export function AddTripModal({
   const [cost, setCost] = useState('');
   const [image, setImage] = useState('');
   const [itineraryRaw, setItineraryRaw] = useState('');
+  const dialogProps = useDialogA11y();
   const [checklistRaw, setChecklistRaw] = useState('');
 
   function handleSubmit(e: React.FormEvent) {
@@ -407,7 +417,10 @@ export function AddTripModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-6"
+      >
         <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-sport-orange/20 text-sport-orange flex items-center justify-center">
@@ -499,11 +512,15 @@ export function AddTripModal({
               </label>
             </div>
             {image && (
-              <img
-                src={image}
-                alt="Xem trước ảnh bìa"
-                className="mt-2.5 h-32 w-full object-cover rounded-xl border border-white/15"
-              />
+              <div className="relative mt-2.5 h-32 w-full overflow-hidden rounded-xl border border-white/15">
+                <Image
+                  src={image}
+                  alt="Xem trước ảnh bìa"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 576px"
+                  className="object-cover"
+                />
+              </div>
             )}
           </div>
 

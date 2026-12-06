@@ -13,13 +13,6 @@ function parseCoord(raw: string | null, min: number, max: number): number | null
 
 export async function GET(request: NextRequest) {
   const apiKey = getGeoapifyKey();
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: 'Geoapify key is not configured.' },
-      { status: 503 }
-    );
-  }
-
   const { searchParams } = request.nextUrl;
   const action = searchParams.get('action');
 
@@ -28,18 +21,46 @@ export async function GET(request: NextRequest) {
     if (!q || q.length > 200) {
       return NextResponse.json({ error: 'Invalid query.' }, { status: 400 });
     }
-    const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
+    if (apiKey) {
+      try {
+        const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
+          q
+        )}&limit=6&lang=vi&format=json&apiKey=${apiKey}`;
+        const res = await fetch(url, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return NextResponse.json(data);
+        }
+      } catch {
+        // Fallback to Nominatim on server with compliant User-Agent
+      }
+    }
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
       q
-    )}&limit=6&lang=vi&format=json&apiKey=${apiKey}`;
-    const res = await fetch(url, {
+    )}&limit=6&accept-language=vi`;
+    const nomRes = await fetch(nomUrl, {
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Tidi0906/2.0 (https://tidi0906-20.vercel.app)',
+      },
     });
-    if (!res.ok) {
+    if (!nomRes.ok) {
       return NextResponse.json({ error: 'Upstream error.' }, { status: 502 });
     }
-    const data = await res.json();
-    return NextResponse.json(data);
+    const nomData = await nomRes.json();
+    return NextResponse.json({ nominatim: nomData });
+  }
+
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: 'Geoapify key is not configured.' },
+      { status: 503 }
+    );
   }
 
   if (action === 'reverse') {

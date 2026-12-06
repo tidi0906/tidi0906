@@ -1,4 +1,4 @@
-import { FALLBACK_IMAGE } from './default-data';
+import { FALLBACK_IMAGE } from './default-data.ts';
 import type {
   CarReview,
   CarVariant,
@@ -48,9 +48,46 @@ export const DRIVETRAINS = [
   '4WD (2 cầu bán thời gian)',
 ] as const;
 
+export const DEFAULT_PRICE_MILLION = 600;
+export const DEFAULT_NEW_CAR_PRICE_MILLION = 650;
+export const DEFAULT_ANNUAL_SALES = 6000;
+export const MIN_PRICE_MILLION = 50;
+export const MIN_MONTHLY_SALES = 10;
+const HIGH_PRICE_THRESHOLD_MILLION = 700;
+
+/**
+ * Parses Vietnamese car price strings such as "1.25 tỷ", "650 triệu", or "650000000"
+ * into millions of VND without losing decimal precision or unit multipliers.
+ */
+export function parsePriceToMillion(
+  rawPrice: string | number | undefined | null,
+  fallback = DEFAULT_PRICE_MILLION
+): number {
+  if (typeof rawPrice === 'number') {
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) return fallback;
+    return rawPrice > 10000
+      ? Math.round(rawPrice / 1_000_000)
+      : Math.round(rawPrice);
+  }
+  const str = String(rawPrice || '').trim().toLowerCase();
+  if (!str) return fallback;
+  const normalized = str.replace(/,/g, '.');
+  const match = normalized.match(/(\d+(?:\.\d+)?)/);
+  if (!match) return fallback;
+  const num = parseFloat(match[1]);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  if (/tỷ|ty|\bb\b/.test(normalized)) {
+    return Math.round(num * 1000);
+  }
+  if (num > 10000) {
+    return Math.round(num / 1_000_000);
+  }
+  return Math.round(num);
+}
+
 export function ensureReviewVariants(rev: CarReview): CarVariant[] {
   if (!Array.isArray(rev.variants) || rev.variants.length === 0) {
-    rev.variants = [
+    return [
       {
         name: `${rev.year} Tiêu chuẩn`,
         price: rev.price,
@@ -67,7 +104,7 @@ export function ensureReviewVariants(rev: CarReview): CarVariant[] {
       },
     ];
   }
-  return rev.variants;
+  return [...rev.variants];
 }
 
 export function getActiveVariant(rev: CarReview, variantIndex: number) {
@@ -75,8 +112,10 @@ export function getActiveVariant(rev: CarReview, variantIndex: number) {
   const idx =
     variantIndex >= 0 && variantIndex < variants.length ? variantIndex : 0;
   const v = variants[idx];
-  const fallbackPriceNum =
-    parseInt(String(v.price || rev.price).replace(/\D/g, ''), 10) || 600;
+  const fallbackPriceNum = parsePriceToMillion(
+    v.price || rev.price,
+    DEFAULT_PRICE_MILLION
+  );
   return {
     ...v,
     image: v.image || rev.image || FALLBACK_IMAGE,
@@ -121,7 +160,7 @@ export function buildMonthlyPricesForYear(
   const found = history.find((h) => Number(h.year) === Number(targetYear));
   const base = found
     ? Number(found.priceMillion)
-    : parseInt(String(activeVar.price).replace(/\D/g, ''), 10) || 600;
+    : parsePriceToMillion(activeVar.price, DEFAULT_PRICE_MILLION);
   const offsets = [0, 0, -5, -8, -5, 0, -10, -12, -5, 0, -8, -15];
   const notes = [
     'Đầu năm, giá ổn định',
@@ -140,8 +179,8 @@ export function buildMonthlyPricesForYear(
   return offsets.map((diff, idx) => ({
     label: `T${idx + 1}`,
     priceMillion: Math.max(
-      50,
-      Math.round(base + (base >= 700 ? diff * 1.5 : diff))
+      MIN_PRICE_MILLION,
+      Math.round(base + (base >= HIGH_PRICE_THRESHOLD_MILLION ? diff * 1.5 : diff))
     ),
     note: notes[idx],
   }));
@@ -157,11 +196,11 @@ export function buildMonthlySalesForYear(
   }
   const history = rev.salesHistory || [];
   const found = history.find((h) => Number(h.year) === Number(targetYear));
-  const annual = found ? Number(found.units) : 6000;
+  const annual = found ? Number(found.units) : DEFAULT_ANNUAL_SALES;
   const weights = [0.08, 0.06, 0.08, 0.08, 0.08, 0.09, 0.07, 0.06, 0.09, 0.09, 0.1, 0.12];
   return weights.map((w, idx) => ({
     label: `T${idx + 1}`,
-    units: Math.max(10, Math.round(annual * w)),
+    units: Math.max(MIN_MONTHLY_SALES, Math.round(annual * w)),
   }));
 }
 
@@ -230,8 +269,10 @@ export function parsePriceHistoryInput(
       .filter((item) => !isNaN(item.year) && !isNaN(item.priceMillion));
     if (parsed.length > 0) return parsed;
   }
-  const num = parseInt(String(basePriceStr).replace(/\D/g, ''), 10) || 650;
-  const baseMillion = num > 10000 ? Math.round(num / 1000000) : num;
+  const baseMillion = parsePriceToMillion(
+    basePriceStr,
+    DEFAULT_NEW_CAR_PRICE_MILLION
+  );
   return [
     { year: baseYear - 2, priceMillion: baseMillion + 20, note: 'Phiên bản tiền nhiệm' },
     { year: baseYear - 1, priceMillion: baseMillion + 10, note: 'Cập nhật nhẹ trang bị' },

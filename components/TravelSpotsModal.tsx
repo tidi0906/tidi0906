@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import type { SpotPoolItem, Trip } from '@/lib/types';
 import { geocodeNominatim, type GeocodeResult } from '@/lib/geo-client';
-import { DAY_OPTIONS, getPlaceTagMeta, PLACE_TAGS } from '@/lib/travel-helpers';
+import {
+  getDayOptions,
+  getPlaceTagMeta,
+  hasValidCoords,
+  PLACE_TAGS,
+} from '@/lib/travel-helpers';
+import { useDialogA11y } from '@/lib/use-dialog-a11y';
 import { sanitizeHttpUrl } from '@/lib/url-safety';
 import SpotsMiniMap from './SpotsMiniMap';
 
@@ -50,6 +56,8 @@ export default function TravelSpotsModal({
 
   // Per-spot day picker
   const [daySelections, setDaySelections] = useState<Record<string, string>>({});
+  const dialogProps = useDialogA11y();
+  const dayOptions = getDayOptions(trip);
 
   const spotPool = trip.spotPool || [];
   const playList = spotPool.filter((p) => (p.tag || 'Vui chơi') !== 'Ăn uống');
@@ -181,7 +189,7 @@ export default function TravelSpotsModal({
             const tagMeta = getPlaceTagMeta(p.tag || 'Vui chơi');
             const mapHref =
               sanitizeHttpUrl(p.gmapsUrl) ||
-              (p.lat && p.lon
+              (hasValidCoords(p)
                 ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                     `${p.name} ${p.lat},${p.lon}`
                   )}`
@@ -193,11 +201,22 @@ export default function TravelSpotsModal({
             return (
               <div
                 key={p.id}
+                role={hasValidCoords(p) ? 'button' : undefined}
+                tabIndex={hasValidCoords(p) ? 0 : undefined}
                 onClick={() => {
-                  if (p.lat && p.lon) setFocusSpotId(p.id);
+                  if (hasValidCoords(p)) setFocusSpotId(p.id);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    hasValidCoords(p) &&
+                    (e.key === 'Enter' || e.key === ' ')
+                  ) {
+                    e.preventDefault();
+                    setFocusSpotId(p.id);
+                  }
                 }}
                 className={`p-3 rounded-xl bg-matte-850 border border-white/10 hover:border-sport-cyan/40 transition-all space-y-2 ${
-                  p.lat && p.lon ? 'cursor-pointer' : ''
+                  hasValidCoords(p) ? 'cursor-pointer' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -217,7 +236,7 @@ export default function TravelSpotsModal({
                   <span className="font-mono font-bold text-emerald-400">
                     {Number(p.cost || 0).toLocaleString('vi-VN')} VNĐ
                   </span>
-                  {p.lat && p.lon && (
+                  {hasValidCoords(p) && (
                     <span className="font-mono text-gray-400">
                       ({Number(p.lat).toFixed(3)}, {Number(p.lon).toFixed(3)})
                     </span>
@@ -241,7 +260,7 @@ export default function TravelSpotsModal({
                       }
                       className="px-1.5 py-1 rounded bg-matte-900 border border-white/10 text-[10px] font-bold text-white"
                     >
-                      {DAY_OPTIONS.map((d) => (
+                      {dayOptions.map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -290,7 +309,10 @@ export default function TravelSpotsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter relative w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div
+        {...dialogProps}
+        className="modal-enter relative w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl bg-matte-900 border border-white/15 shadow-2xl p-4 sm:p-6 space-y-4 sm:space-y-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
@@ -397,8 +419,16 @@ export default function TravelSpotsModal({
                   const isPreview = previewItem?.idx === idx;
                   return (
                     <div
-                      key={idx}
+                      key={`${item.lat}-${item.lon}-${idx}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setPreviewItem({ item, idx })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setPreviewItem({ item, idx });
+                        }
+                      }}
                       className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                         isPreview
                           ? 'border-sport-orange bg-sport-orange/10'

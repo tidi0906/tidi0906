@@ -72,42 +72,35 @@ export function haversineKm(
 }
 
 export async function geocodeNominatim(query: string): Promise<GeocodeResult[]> {
-  try {
-    const geoUrl = `/api/geo?action=geocode&q=${encodeURIComponent(query)}`;
-    const geoRes = await fetchWithTimeout(geoUrl);
-      if (geoRes.ok) {
-        const geoData = await geoRes.json();
-        if (geoData && Array.isArray(geoData.results)) {
-          return geoData.results.map(
-            (r: {
-              formatted?: string;
-              name?: string;
-              address_line1?: string;
-              address_line2?: string;
-              lat: number;
-              lon: number;
-            }) => ({
-              display_name:
-                r.formatted ||
-                [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', '),
-              name: r.name || r.address_line1 || (r.formatted || '').split(',')[0],
-              lat: r.lat,
-              lon: r.lon,
-            })
-          );
-        }
-      }
-    } catch {
-      // Fallback to Nominatim below
-    }
-  const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-    query
-  )}&limit=6&accept-language=vi`;
-  const res = await fetchWithTimeout(url, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) throw new Error('Geocoding error');
-  return (await res.json()) as GeocodeResult[];
+  const geoUrl = `/api/geo?action=geocode&q=${encodeURIComponent(query)}`;
+  const geoRes = await fetchWithTimeout(geoUrl);
+  if (!geoRes.ok) {
+    throw new Error('Geocoding error');
+  }
+  const geoData = await geoRes.json();
+  if (geoData && Array.isArray(geoData.results)) {
+    return geoData.results.map(
+      (r: {
+        formatted?: string;
+        name?: string;
+        address_line1?: string;
+        address_line2?: string;
+        lat: number;
+        lon: number;
+      }) => ({
+        display_name:
+          r.formatted ||
+          [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', '),
+        name: r.name || r.address_line1 || (r.formatted || '').split(',')[0],
+        lat: r.lat,
+        lon: r.lon,
+      })
+    );
+  }
+  if (geoData && Array.isArray(geoData.nominatim)) {
+    return geoData.nominatim as GeocodeResult[];
+  }
+  return [];
 }
 
 export async function reverseGeocodeGeoapify(

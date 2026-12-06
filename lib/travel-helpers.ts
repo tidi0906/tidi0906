@@ -11,6 +11,30 @@ export const PLACE_TAGS = [
 
 export const DAY_OPTIONS = ['Ngày 1', 'Ngày 2', 'Ngày 3', 'Ngày 4', 'Ngày 5'] as const;
 
+export function getDayOptions(trip?: Trip | null): string[] {
+  let maxDay = 5;
+  const extras = new Set<string>();
+  const inspect = (dayStr?: string) => {
+    const trimmed = (dayStr || '').trim();
+    if (!trimmed) return;
+    const m = trimmed.match(/^Ngày\s+(\d+)$/i);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (Number.isFinite(n) && n > maxDay && n <= 30) {
+        maxDay = n;
+      }
+    } else {
+      extras.add(trimmed);
+    }
+  };
+  (trip?.places || []).forEach((p) => inspect(p.day));
+  (trip?.dayPlans || []).forEach((d) => inspect(d.day));
+  const totalDays = Math.min(30, maxDay + 1);
+  const days = Array.from({ length: totalDays }, (_, i) => `Ngày ${i + 1}`);
+  extras.forEach((d) => days.push(d));
+  return days;
+}
+
 export function getPlaceTagMeta(tag?: string): { icon: string; cls: string } {
   const map: Record<string, { icon: string; cls: string }> = {
     'Ăn uống': {
@@ -59,6 +83,18 @@ export function calcDurationLabel(timeStart?: string, timeEnd?: string): string 
   if (h > 0 && m > 0) return `${h} giờ ${m} phút`;
   if (h > 0) return `${h} giờ`;
   return `${m} phút`;
+}
+
+export function hasValidCoords(
+  point?: { lat?: number | null; lon?: number | null } | null
+): point is { lat: number; lon: number } {
+  return (
+    point != null &&
+    typeof point.lat === 'number' &&
+    typeof point.lon === 'number' &&
+    Number.isFinite(point.lat) &&
+    Number.isFinite(point.lon)
+  );
 }
 
 export function getTripHotelCost(trip: Trip | null): number {

@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminToken } from '@/lib/admin-auth';
+import {
+  parseJsonBodyWithLimit,
+  serverErrorResponse,
+} from '@/lib/api-server-utils';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { hydrateReviewDefaults } from '@/lib/default-data';
 import type { CarReview } from '@/lib/types';
@@ -18,7 +22,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Review id is required.' }, { status: 400 });
     }
 
-    const body = (await request.json()) as Partial<CarReview>;
+    const parsed = await parseJsonBodyWithLimit<
+      Partial<CarReview> & { sort_order?: unknown }
+    >(request);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json(
         { error: 'Invalid review payload.' },
@@ -41,31 +49,43 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (fetchError) {
-      return NextResponse.json({ error: fetchError.message }, { status: 500 });
+      return serverErrorResponse('reviews:put', fetchError);
     }
     if (!existing) {
       return NextResponse.json({ error: 'Review not found.' }, { status: 404 });
     }
 
+    const { sort_order: rawSortOrder, ...reviewFields } = body;
     const merged: CarReview = {
       ...(existing.data as CarReview),
-      ...body,
+      ...reviewFields,
       id,
     };
 
     const review = hydrateReviewDefaults(merged, { seed: false });
+    const updatePayload: {
+      data: CarReview;
+      updated_at: string;
+      sort_order?: number;
+    } = {
+      data: review,
+      updated_at: new Date().toISOString(),
+    };
+    if (
+      typeof rawSortOrder === 'number' &&
+      Number.isInteger(rawSortOrder)
+    ) {
+      updatePayload.sort_order = rawSortOrder;
+    }
 
     const { data: updatedRows, error } = await supabase
       .from('reviews')
-      .update({
-        data: review,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', id)
       .select('id');
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('reviews:put', error);
     }
     if (!updatedRows || updatedRows.length === 0) {
       return NextResponse.json({ error: 'Review not found.' }, { status: 404 });
@@ -73,8 +93,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ review });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('reviews:put', err);
   }
 }
 
@@ -96,7 +115,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       .select('id');
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('reviews:delete', error);
     }
     if (!deletedRows || deletedRows.length === 0) {
       return NextResponse.json({ error: 'Review not found.' }, { status: 404 });
@@ -104,7 +123,6 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     return NextResponse.json({ deleted: true, id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('reviews:delete', err);
   }
 }

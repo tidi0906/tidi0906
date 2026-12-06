@@ -88,7 +88,7 @@ export function PriceChartSVG({
       </defs>
 
       {gridLevels.map((g, idx) => (
-        <g key={idx}>
+        <g key={`pgrid-${g.val}-${idx}`}>
           <line
             x1={padLeft}
             y1={g.y.toFixed(1)}
@@ -127,7 +127,7 @@ export function PriceChartSVG({
           !isMonthly || idx % 2 === 0 || idx === points.length - 1;
         const yOffset = idx % 2 === 0 ? -12 : 17;
         return (
-          <g key={idx}>
+          <g key={`ppt-${p.label}-${idx}`}>
             <circle
               cx={p.x.toFixed(1)}
               cy={p.y.toFixed(1)}
@@ -243,7 +243,7 @@ export function SalesChartSVG({
       </defs>
 
       {gridLevels.map((g, idx) => (
-        <g key={idx}>
+        <g key={`sgrid-${g.val}-${idx}`}>
           <line
             x1={padLeft}
             y1={g.y.toFixed(1)}
@@ -282,7 +282,7 @@ export function SalesChartSVG({
           !isMonthly || idx % 2 === 0 || idx === points.length - 1;
         const yOffset = idx % 2 === 0 ? -12 : 17;
         return (
-          <g key={idx}>
+          <g key={`spt-${p.label}-${idx}`}>
             <circle
               cx={p.x.toFixed(1)}
               cy={p.y.toFixed(1)}

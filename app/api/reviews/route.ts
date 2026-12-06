@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminToken } from '@/lib/admin-auth';
+import {
+  parseJsonBodyWithLimit,
+  serverErrorResponse,
+} from '@/lib/api-server-utils';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
-import { DEFAULT_REVIEWS, hydrateReviewDefaults } from '@/lib/default-data';
+import { hydrateReviewDefaults } from '@/lib/default-data';
 import type { CarReview } from '@/lib/types';
 
 export async function GET() {
@@ -14,22 +18,11 @@ export async function GET() {
       .order('created_at', { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('reviews:get', error);
     }
 
     if (!rows || rows.length === 0) {
-      const seeded = DEFAULT_REVIEWS.map((rev, idx) => ({
-        id: rev.id,
-        data: hydrateReviewDefaults(rev),
-        sort_order: idx + 1,
-      }));
-      const { error: seedError } = await supabase
-        .from('reviews')
-        .upsert(seeded, { onConflict: 'id', ignoreDuplicates: true });
-      if (seedError) {
-        return NextResponse.json({ error: seedError.message }, { status: 500 });
-      }
-      return NextResponse.json({ reviews: seeded.map((r) => r.data) });
+      return NextResponse.json({ reviews: [] });
     }
 
     const reviews = rows
@@ -48,8 +41,7 @@ export async function GET() {
       );
     return NextResponse.json({ reviews });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('reviews:get', err);
   }
 }
 
@@ -58,7 +50,9 @@ export async function POST(request: NextRequest) {
   if (authError) return authError;
 
   try {
-    const body = (await request.json()) as Partial<CarReview>;
+    const parsed = await parseJsonBodyWithLimit<Partial<CarReview>>(request);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     if (!body || typeof body.name !== 'string' || !body.name.trim()) {
       return NextResponse.json(
         { error: 'Vehicle name is required.' },
@@ -80,12 +74,11 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverErrorResponse('reviews:post', error);
     }
 
     return NextResponse.json({ review }, { status: 201 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return serverErrorResponse('reviews:post', err);
   }
 }

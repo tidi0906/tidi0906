@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type LType from 'leaflet';
 import type { Trip, TripPlace } from '@/lib/types';
+import { calcDurationLabel, hasValidCoords } from '@/lib/travel-helpers';
 import {
   extractLegCoords,
   fetchOSRMMultiRoute,
@@ -86,26 +87,6 @@ function escapeHtml(str: string) {
     .replace(/'/g, '&#039;');
 }
 
-function calcDurationLabel(timeStart?: string, timeEnd?: string): string {
-  const m1 = String(timeStart || '')
-    .trim()
-    .match(/^(\d{1,2}):(\d{2})$/);
-  const m2 = String(timeEnd || '')
-    .trim()
-    .match(/^(\d{1,2}):(\d{2})$/);
-  if (!m1 || !m2) return '';
-  const mins1 = parseInt(m1[1], 10) * 60 + parseInt(m1[2], 10);
-  let mins2 = parseInt(m2[1], 10) * 60 + parseInt(m2[2], 10);
-  if (mins2 < mins1) mins2 += 24 * 60;
-  const diff = mins2 - mins1;
-  if (diff <= 0) return '';
-  const h = Math.floor(diff / 60);
-  const m = diff % 60;
-  if (h > 0 && m > 0) return `${h} giờ ${m} phút`;
-  if (h > 0) return `${h} giờ`;
-  return `${m} phút`;
-}
-
 export interface PickedPoint {
   name: string;
   displayName: string;
@@ -122,6 +103,7 @@ interface TravelMapProps {
   previewSearchItem: { item: GeocodeResult; idx: number } | null;
   fitTrigger: number;
   focusHotelTrigger: number;
+  focusPlaceTrigger?: number;
   mobileOpen?: boolean;
   onSelectPlaceMarker: (placeId: string) => void;
   onSelectPreviewSearch: (idx: number) => void;
@@ -146,6 +128,7 @@ export default function TravelMap({
   previewSearchItem,
   fitTrigger,
   focusHotelTrigger,
+  focusPlaceTrigger = 0,
   mobileOpen = false,
   onSelectPlaceMarker,
   onSelectPreviewSearch,
@@ -160,6 +143,8 @@ export default function TravelMap({
   const markersLayerRef = useRef<LType.LayerGroup | null>(null);
   const routeLayerRef = useRef<LType.LayerGroup | null>(null);
   const previewMarkerRef = useRef<LType.Marker | null>(null);
+  const lastAutoFitTripIdRef = useRef<string | null>(null);
+  const lastFitTriggerRef = useRef<number>(fitTrigger);
   const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(mapPickMode);
@@ -318,7 +303,7 @@ export default function TravelMap({
 
     const bounds: [number, number][] = [];
 
-    if (trip.baseHotel?.lat && trip.baseHotel?.lon) {
+    if (hasValidCoords(trip.baseHotel)) {
       const hotelIcon = L.divIcon({
         className: 'custom-hotel-pin',
         html: '<div style="width:34px;height:34px;border-radius:50%;background:#f43f5e;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(244,63,94,0.65);color:#fff;font-size:14px;"><i class="fa-solid fa-hotel"></i></div>',
@@ -340,7 +325,7 @@ export default function TravelMap({
 
     const dayCounters: Record<string, number> = {};
     (trip.places || []).forEach((p: TripPlace) => {
-      if (!p.lat || !p.lon) return;
+      if (!hasValidCoords(p)) return;
       const d = p.day || 'Ngày 1';
       dayCounters[d] = (dayCounters[d] || 0) + 1;
       if (activeRouteDay && d !== activeRouteDay) return;
@@ -390,7 +375,18 @@ export default function TravelMap({
       bounds.push([p.lat, p.lon]);
     });
 
-    if (bounds.length > 0 && !activeRoutePlaceId && !activeRouteDay) {
+    const shouldAutoFit =
+      lastAutoFitTripIdRef.current !== trip.id ||
+      lastFitTriggerRef.current !== fitTrigger;
+    lastAutoFitTripIdRef.current = trip.id;
+    lastFitTriggerRef.current = fitTrigger;
+
+    if (
+      shouldAutoFit &&
+      bounds.length > 0 &&
+      !activeRoutePlaceId &&
+      !activeRouteDay
+    ) {
       safeFitBounds(map, containerRef.current, bounds, {
         padding: [45, 45],
         maxZoom: 14,
@@ -411,9 +407,9 @@ export default function TravelMap({
 
       routeLayer.clearLayers();
       const place = (trip.places || []).find((p) => p.id === activeRoutePlaceId);
-      if (!place || !place.lat || !place.lon) return;
+      if (!hasValidCoords(place)) return;
 
-      if (trip.baseHotel?.lat && trip.baseHotel?.lon) {
+      if (hasValidCoords(trip.baseHotel)) {
         let coords =
           Array.isArray(place.routeCoords) && place.routeCoords.length > 1
             ? place.routeCoords
@@ -469,7 +465,7 @@ export default function TravelMap({
     return () => {
       cancelled = true;
     };
-  }, [mapReady, trip, activeRoutePlaceId, activeRouteDay]);
+  }, [mapReady, trip, activeRoutePlaceId, activeRouteDay, focusPlaceTrigger]);
 
   // Draw multi-leg route for an entire day
   useEffect(() => {
@@ -482,11 +478,11 @@ export default function TravelMap({
 
       routeLayer.clearLayers();
       const dayPlaces = (trip.places || []).filter(
-        (p) => (p.day || 'Ngày 1') === activeRouteDay && p.lat && p.lon
+        (p) => (p.day || 'Ngày 1') === activeRouteDay && hasValidCoords(p)
       );
       if (dayPlaces.length === 0) return;
 
-      const hasHotel = Boolean(trip.baseHotel?.lat && trip.baseHotel?.lon);
+      const hasHotel = hasValidCoords(trip.baseHotel);
       const waypoints: Array<{ lat: number; lon: number; label: string }> = [];
       if (hasHotel && trip.baseHotel) {
         waypoints.push({
@@ -496,7 +492,7 @@ export default function TravelMap({
         });
       }
       dayPlaces.forEach((p, i) => {
-        if (p.lat && p.lon) {
+        if (hasValidCoords(p)) {
           waypoints.push({
             lat: p.lat,
             lon: p.lon,

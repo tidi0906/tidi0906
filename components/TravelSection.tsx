@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
@@ -14,8 +15,9 @@ import {
 import {
   calcDurationLabel,
   calculatePlannedTotals,
-  DAY_OPTIONS,
+  getDayOptions,
   getPlaceTagMeta,
+  hasValidCoords,
   PLACE_TAGS,
 } from '@/lib/travel-helpers';
 import type { SpotPoolItem, Trip, TripPlace } from '@/lib/types';
@@ -52,9 +54,7 @@ export default function TravelSection({
   onDeleteTrip,
 }: TravelSectionProps) {
   const router = useRouter();
-  const [viewMode, setViewMode] = useState<'overview' | 'workspace'>(
-    initialViewMode
-  );
+  const viewMode = initialViewMode;
   const [activeTripId, setActiveTripId] = useState<string | null>(
     initialTripId ?? trips[0]?.id ?? null
   );
@@ -73,6 +73,7 @@ export default function TravelSection({
   const [activeRouteDay, setActiveRouteDay] = useState<string | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [focusHotelTrigger, setFocusHotelTrigger] = useState(0);
+  const [focusPlaceTrigger, setFocusPlaceTrigger] = useState(0);
   const [legStatsCache, setLegStatsCache] = useState<
     Record<string, { distanceKm: number; durationMin: number }>
   >({});
@@ -227,7 +228,7 @@ export default function TravelSection({
         const batch = places.slice(i, i + BATCH_SIZE);
         const resolved = await Promise.all(
           batch.map(async (p) => {
-            if (p.lat && p.lon) {
+            if (hasValidCoords(p)) {
               const osrm = await fetchOSRMRoute(lat, lon, p.lat, p.lon);
               return {
                 ...p,
@@ -250,6 +251,7 @@ export default function TravelSection({
         places: updatedPlaces,
       });
       setHotelResults(null);
+      setLegStatsCache({});
       setFocusHotelTrigger((c) => c + 1);
     } catch (err) {
       setHotelError(
@@ -331,7 +333,7 @@ export default function TravelSection({
     };
     setPendingPlace(basePending);
 
-    if (activeTrip?.baseHotel?.lat && activeTrip?.baseHotel?.lon) {
+    if (hasValidCoords(activeTrip?.baseHotel)) {
       setIsCalculatingRoute(true);
       setRouteCalcStatus('Đang gọi Geoapify tính khoảng cách từ chỗ ở...');
       const osrm = await fetchOSRMRoute(
@@ -440,12 +442,7 @@ export default function TravelSection({
     let durationMin: number | null = null;
     let routeCoords: [number, number][] | null = null;
 
-    if (
-      spot.lat &&
-      spot.lon &&
-      activeTrip.baseHotel?.lat &&
-      activeTrip.baseHotel?.lon
-    ) {
+    if (hasValidCoords(spot) && hasValidCoords(activeTrip.baseHotel)) {
       const osrm = await fetchOSRMRoute(
         activeTrip.baseHotel.lat,
         activeTrip.baseHotel.lon,
@@ -461,8 +458,8 @@ export default function TravelSection({
       id: `pl-${Date.now()}`,
       name: spot.name,
       displayName: spot.name,
-      lat: spot.lat || null,
-      lon: spot.lon || null,
+      lat: spot.lat ?? null,
+      lon: spot.lon ?? null,
       day: day || 'Ngày 1',
       tag: spot.tag || 'Vui chơi',
       timeStart: '',
@@ -481,7 +478,7 @@ export default function TravelSection({
       ...activeTrip,
       places: [...(activeTrip.places || []), newPlace],
     });
-    if (newPlace.lat && newPlace.lon) {
+    if (hasValidCoords(newPlace)) {
       setActiveRouteDay(null);
       setActiveRoutePlaceId(newPlace.id);
     }
@@ -613,7 +610,17 @@ export default function TravelSection({
 
   const handleLegStatsResolved = useCallback(
     (resolved: Record<string, { distanceKm: number; durationMin: number }>) => {
-      setLegStatsCache((prev) => ({ ...prev, ...resolved }));
+      setLegStatsCache((prev) => {
+        const merged = { ...prev, ...resolved };
+        const keys = Object.keys(merged);
+        if (keys.length <= 100) return merged;
+        const trimmed: Record<string, { distanceKm: number; durationMin: number }> =
+          {};
+        keys.slice(keys.length - 100).forEach((k) => {
+          trimmed[k] = merged[k];
+        });
+        return trimmed;
+      });
     },
     []
   );
@@ -654,6 +661,7 @@ export default function TravelSection({
   const activeHotelCost = activeTotals.hotelCost;
   const activeExtraCost = activeTotals.extraTotal;
   const activeTotalCost = activeTotals.grandTotal;
+  const dayOptions = getDayOptions(activeTrip);
 
   const activeChecklist = activeTrip?.checklist || [];
   const activeChecklistDone = activeChecklist.filter((i) => i.done).length;
@@ -759,16 +767,27 @@ export default function TravelSection({
                     className="group relative flex flex-col rounded-2xl bg-matte-900 border border-white/10 overflow-hidden hover:border-sport-orange/60 hover:shadow-glow-orange transition-all duration-300"
                   >
                     <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() => openWorkspace(trip.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openWorkspace(trip.id);
+                        }
+                      }}
                       className="relative h-52 overflow-hidden cursor-pointer"
                     >
-                      <img
+                      <Image
                         src={trip.image || FALLBACK_IMAGE}
                         onError={(e) => {
+                          e.currentTarget.onerror = null;
                           e.currentTarget.src = FALLBACK_IMAGE;
                         }}
                         alt={trip.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-matte-900 via-matte-900/20 to-transparent" />
                       <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-black/70 backdrop-blur-md border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5">
@@ -1004,7 +1023,7 @@ export default function TravelSection({
                       hotelResults &&
                       hotelResults.map((item, idx) => (
                         <button
-                          key={idx}
+                          key={`${item.lat}-${item.lon}-${idx}`}
                           type="button"
                           onClick={() => selectHotelFromSearch(item)}
                           className="w-full text-left p-2.5 rounded-lg bg-matte-900 hover:bg-rose-500/15 border border-white/5 hover:border-rose-400/40 transition-colors"
@@ -1222,8 +1241,16 @@ export default function TravelSection({
                         const isPreview = previewSearchItem?.idx === idx;
                         return (
                           <div
-                            key={idx}
+                            key={`${item.lat}-${item.lon}-${idx}`}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => setPreviewSearchItem({ item, idx })}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setPreviewSearchItem({ item, idx });
+                              }
+                            }}
                             className={`w-full text-left p-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                               isPreview
                                 ? 'border-sport-orange bg-sport-orange/10'
@@ -1329,7 +1356,7 @@ export default function TravelSection({
                             onChange={(e) => setAddPlaceDay(e.target.value)}
                             className="w-full px-2.5 py-2 rounded-lg bg-matte-900 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-sport-cyan"
                           >
-                            {DAY_OPTIONS.map((d) => (
+                            {dayOptions.map((d) => (
                               <option key={d} value={d}>
                                 {d}
                               </option>
@@ -1574,7 +1601,7 @@ export default function TravelSection({
                     onChange={(e) => setPoolSpotDay(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg bg-matte-900 border border-white/15 text-xs font-bold text-white focus:outline-none"
                   >
-                    {DAY_OPTIONS.map((d) => (
+                    {dayOptions.map((d) => (
                       <option key={d} value={d}>
                         {d}
                       </option>
@@ -1704,7 +1731,8 @@ export default function TravelSection({
                               const gmapsSearchUrl =
                                 sanitizeHttpUrl(p.gmapsUrl) || autoGmapsUrl;
                               const gmapsDirUrl =
-                                activeTrip?.baseHotel && p.lat && p.lon
+                                hasValidCoords(activeTrip?.baseHotel) &&
+                                hasValidCoords(p)
                                   ? `https://www.google.com/maps/dir/?api=1&origin=${activeTrip.baseHotel.lat},${activeTrip.baseHotel.lon}&destination=${p.lat},${p.lon}`
                                   : gmapsSearchUrl;
                               const distText =
@@ -1764,7 +1792,7 @@ export default function TravelSection({
                                           }
                                           className="w-full px-2 py-1.5 rounded-lg bg-matte-900 border border-white/15 text-xs font-bold text-white focus:outline-none"
                                         >
-                                          {DAY_OPTIONS.map((dOpt) => (
+                                          {dayOptions.map((dOpt) => (
                                             <option key={dOpt} value={dOpt}>
                                               {dOpt}
                                             </option>
@@ -2124,6 +2152,7 @@ export default function TravelSection({
                                           e.stopPropagation();
                                           setActiveRouteDay(null);
                                           setActiveRoutePlaceId(p.id);
+                                          setFocusPlaceTrigger((c) => c + 1);
                                           setShowMobileMap(true);
                                         }}
                                         className="px-2.5 py-1 rounded-lg bg-sport-orange/15 hover:bg-sport-orange text-sport-orange hover:text-white border border-sport-orange/35 text-[11px] font-bold transition-colors"
@@ -2283,6 +2312,7 @@ export default function TravelSection({
                   previewSearchItem={previewSearchItem}
                   fitTrigger={fitTrigger}
                   focusHotelTrigger={focusHotelTrigger}
+                  focusPlaceTrigger={focusPlaceTrigger}
                   mobileOpen={showMobileMap}
                   onSelectPlaceMarker={(placeId) => {
                     setActiveRouteDay(null);

@@ -1,4 +1,5 @@
 import type { CarReview, SalesHistoryItem, Trip } from './types';
+import { calculatePlannedTotals } from './travel-helpers.ts';
 
 export const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1200&q=80';
@@ -1108,7 +1109,7 @@ export function hydrateTripDefaults(
 ): Trip {
   const safeTrip =
     trip && typeof trip === 'object' && !Array.isArray(trip)
-      ? trip
+      ? structuredClone(trip)
       : ({} as Trip);
   const shouldSeed = options.seed !== false;
   const def = shouldSeed
@@ -1127,6 +1128,10 @@ export function hydrateTripDefaults(
   if (!Array.isArray(next.itinerary)) {
     next.itinerary = [];
   }
+  const { grandTotal } = calculatePlannedTotals(next);
+  if (grandTotal > 0) {
+    next.cost = `${grandTotal.toLocaleString('vi-VN')} VNĐ`;
+  }
   return next;
 }
 
@@ -1136,11 +1141,29 @@ export function hydrateReviewDefaults(
 ): CarReview {
   const safeRev =
     rev && typeof rev === 'object' && !Array.isArray(rev)
-      ? rev
+      ? structuredClone(rev)
       : ({} as CarReview);
   const shouldSeed = options.seed !== false;
-  const meta = shouldSeed ? DEFAULT_EXTRA_META[safeRev.id] : undefined;
+  const meta =
+    shouldSeed && safeRev.id && Object.hasOwn(DEFAULT_EXTRA_META, safeRev.id)
+      ? DEFAULT_EXTRA_META[safeRev.id]
+      : undefined;
   const next: CarReview = { ...safeRev };
+  if (next.year !== undefined) {
+    next.year = Number(next.year) || 2025;
+  }
+  if (Array.isArray(next.priceHistory)) {
+    next.priceHistory = next.priceHistory.map((h) => ({
+      ...h,
+      year: Number(h.year) || next.year || 2025,
+    }));
+  }
+  if (Array.isArray(next.salesHistory)) {
+    next.salesHistory = next.salesHistory.map((h) => ({
+      ...h,
+      year: Number(h.year) || next.year || 2025,
+    }));
+  }
   if (shouldSeed && !next.country) {
     next.country = meta ? meta.country : 'Việt Nam';
   }
