@@ -35,9 +35,11 @@ export default function TidiApp({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
+  const loadAll = useCallback(async (preserveError = false) => {
+    if (!preserveError) {
+      setIsLoading(true);
+      setErrorMessage(null);
+    }
     try {
       const [tripsData, reviewsData] = await Promise.all([
         fetchTripsApi(),
@@ -73,7 +75,7 @@ export default function TidiApp({
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi lưu chuyến đi.'
       );
-      await loadAll();
+      await loadAll(true);
     }
   }
 
@@ -90,7 +92,7 @@ export default function TidiApp({
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi cập nhật chuyến đi.'
       );
-      await loadAll();
+      await loadAll(true);
     }
   }
 
@@ -125,7 +127,7 @@ export default function TidiApp({
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi lưu bài review.'
       );
-      await loadAll();
+      await loadAll(true);
     }
   }
 
@@ -142,7 +144,7 @@ export default function TidiApp({
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi cập nhật bài review.'
       );
-      await loadAll();
+      await loadAll(true);
     }
   }
 
@@ -166,7 +168,7 @@ export default function TidiApp({
     <AppShell
       syncStatus={syncStatus}
       errorMessage={errorMessage}
-      onRetry={loadAll}
+      onRetry={() => loadAll(false)}
     >
       {isLoading ? (
         <div className="py-24 flex flex-col items-center justify-center text-gray-400 gap-3">
