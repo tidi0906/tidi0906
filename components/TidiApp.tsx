@@ -100,6 +100,7 @@ export default function TidiApp({
         err instanceof Error ? err.message : 'Lỗi khi lưu chuyến đi.'
       );
       await loadAll(true);
+      throw err;
     }
   }
 

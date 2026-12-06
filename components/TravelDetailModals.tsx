@@ -22,6 +22,7 @@ export function TripDetailModal({
   const [isEditingItinerary, setIsEditingItinerary] = useState(false);
   const [draftDays, setDraftDays] = useState<DayPlan[]>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const dialogProps = useDialogA11y();
 
   const { grandTotal: totalCost } = calculatePlannedTotals(trip);
@@ -111,11 +112,12 @@ export function TripDetailModal({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
+                setUploadError(null);
                 try {
                   const dataUrl = await readAndCompressImageFile(file);
                   onUpdateTrip({ ...trip, image: dataUrl });
                 } catch (err) {
-                  alert(
+                  setUploadError(
                     err instanceof Error
                       ? err.message
                       : 'Không thể đọc file ảnh.'
@@ -146,6 +148,12 @@ export function TripDetailModal({
             </h2>
           </div>
         </div>
+
+        {uploadError && (
+          <div className="mx-6 mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {uploadError}
+          </div>
+        )}
 
         {/* Body */}
         <div className="p-6 space-y-6">
@@ -377,7 +385,7 @@ export function AddTripModal({
   onCreateTrip,
 }: {
   onClose: () => void;
-  onCreateTrip: (newTrip: Trip) => void;
+  onCreateTrip: (newTrip: Trip) => Promise<void> | void;
 }) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -386,9 +394,14 @@ export function AddTripModal({
   const [itineraryRaw, setItineraryRaw] = useState('');
   const dialogProps = useDialogA11y();
   const [checklistRaw, setChecklistRaw] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setFormError(null);
     const itinerary = itineraryRaw
       .split('\n')
       .map((line) => line.trim())
@@ -415,7 +428,15 @@ export function AddTripModal({
       itinerary,
       checklist,
     };
-    onCreateTrip(newTrip);
+    try {
+      await onCreateTrip(newTrip);
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Không thể tạo chuyến đi.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -516,11 +537,12 @@ export function AddTripModal({
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
+                    setFormError(null);
                     try {
                       const dataUrl = await readAndCompressImageFile(file);
                       setImage(dataUrl);
                     } catch (err) {
-                      alert(
+                      setFormError(
                         err instanceof Error
                           ? err.message
                           : 'Không thể đọc file ảnh.'
@@ -570,19 +592,27 @@ export function AddTripModal({
             />
           </div>
 
+          {formError && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {formError}
+            </div>
+          )}
+
           <div className="pt-3 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-gray-300 text-sm font-semibold"
+              disabled={isSubmitting}
+              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 disabled:opacity-50 text-gray-300 text-sm font-semibold"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 text-white text-sm font-bold shadow-glow-orange"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 disabled:opacity-50 text-white text-sm font-bold shadow-glow-orange"
             >
-              Lưu Kế Hoạch
+              {isSubmitting ? 'Đang lưu...' : 'Lưu Kế Hoạch'}
             </button>
           </div>
         </form>

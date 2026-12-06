@@ -111,6 +111,8 @@ export default function TravelSection({
   const [addPlaceDuration, setAddPlaceDuration] = useState('2 giờ 30 phút');
   const [addPlaceGmaps, setAddPlaceGmaps] = useState('');
   const [addPlaceNote, setAddPlaceNote] = useState('');
+  const [isAddingPlace, setIsAddingPlace] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [routeCalcStatus, setRouteCalcStatus] = useState<string>('');
   const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
 
@@ -397,7 +399,7 @@ export default function TravelSection({
 
   async function handleAddPlaceSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeTrip) return;
+    if (!activeTrip || isAddingPlace) return;
     const placeName = addPlaceName.trim() || pendingPlace?.name || '';
     if (!placeName) return;
 
@@ -425,10 +427,15 @@ export default function TravelSection({
       routeCoords: pendingPlace?.routeCoords ?? null,
     };
 
-    await onUpdateTrip({
-      ...activeTrip,
-      places: [...(activeTrip.places || []), newPlace],
-    });
+    setIsAddingPlace(true);
+    try {
+      await onUpdateTrip({
+        ...activeTrip,
+        places: [...(activeTrip.places || []), newPlace],
+      });
+    } finally {
+      setIsAddingPlace(false);
+    }
     setActiveRouteDay(null);
     setActiveRoutePlaceId(newPlace.id);
     setShowAddPlaceForm(false);
@@ -547,6 +554,7 @@ export default function TravelSection({
         : p
     );
     await onUpdateTrip({ ...activeTrip, places: nextPlaces });
+    setLegStatsCache({});
     setEditingPlaceId(null);
   }
 
@@ -740,6 +748,19 @@ export default function TravelSection({
             </div>
           </div>
 
+          {uploadError && (
+            <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-2">
+              <span>{uploadError}</span>
+              <button
+                type="button"
+                onClick={() => setUploadError(null)}
+                className="text-rose-200 hover:text-white"
+              >
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {trips.length === 0 ? (
               <div className="col-span-full py-16 text-center rounded-2xl border border-dashed border-white/15 bg-matte-900/50">
@@ -849,11 +870,12 @@ export default function TravelSection({
                             onChange={async (e) => {
                               const file = e.target.files?.[0];
                               if (!file) return;
+                              setUploadError(null);
                               try {
                                 const dataUrl = await readAndCompressImageFile(file);
                                 await onUpdateTrip({ ...trip, image: dataUrl });
                               } catch (err) {
-                                alert(
+                                setUploadError(
                                   err instanceof Error
                                     ? err.message
                                     : 'Không thể đọc file ảnh.'
@@ -1534,9 +1556,12 @@ export default function TravelSection({
 
                       <button
                         type="submit"
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 text-white text-xs font-extrabold shadow-glow-orange transition-all"
+                        disabled={isAddingPlace}
+                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 disabled:opacity-50 text-white text-xs font-extrabold shadow-glow-orange transition-all"
                       >
-                        + Thêm Địa Điểm Vào Lịch Trình
+                        {isAddingPlace
+                          ? 'Đang thêm...'
+                          : '+ Thêm Địa Điểm Vào Lịch Trình'}
                       </button>
                     </form>
                   </div>
