@@ -7,7 +7,6 @@ import { calcDurationLabel, hasValidCoords } from '@/lib/travel-helpers';
 import {
   extractLegCoords,
   fetchOSRMMultiRoute,
-  fetchOSRMRoute,
   getMapTileConfig,
   reverseGeocodeGeoapify,
   type GeocodeResult,
@@ -111,12 +110,6 @@ interface TravelMapProps {
   onLegStatsResolved: (
     statsMap: Record<string, { distanceKm: number; durationMin: number }>
   ) => void;
-  onPlaceRouteResolved: (
-    placeId: string,
-    distanceKm: number,
-    durationMin: number,
-    routeCoords: [number, number][] | null
-  ) => void;
 }
 
 export default function TravelMap({
@@ -134,7 +127,6 @@ export default function TravelMap({
   onSelectPreviewSearch,
   onPickPointFromMap,
   onLegStatsResolved,
-  onPlaceRouteResolved,
 }: TravelMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LType.Map | null>(null);
@@ -155,7 +147,6 @@ export default function TravelMap({
     onSelectPreviewSearch,
     onPickPointFromMap,
     onLegStatsResolved,
-    onPlaceRouteResolved,
   });
 
   useEffect(() => {
@@ -165,7 +156,6 @@ export default function TravelMap({
       onSelectPreviewSearch,
       onPickPointFromMap,
       onLegStatsResolved,
-      onPlaceRouteResolved,
     };
   });
 
@@ -299,13 +289,13 @@ export default function TravelMap({
 
     map.invalidateSize();
     markersLayer.clearLayers();
-    if (!activeRouteDay && !activeRoutePlaceId) {
+    if (!activeRouteDay) {
       routeLayer.clearLayers();
     }
 
     const bounds: [number, number][] = [];
 
-    if (hasValidCoords(trip.baseHotel)) {
+    if (hasValidCoords(trip.baseHotel) && (!activeRoutePlaceId || activeRouteDay)) {
       const hotelIcon = L.divIcon({
         className: 'custom-hotel-pin',
         html: '<div style="width:34px;height:34px;border-radius:50%;background:#f43f5e;border:3px solid #ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(244,63,94,0.65);color:#fff;font-size:14px;"><i class="fa-solid fa-hotel"></i></div>',
@@ -331,9 +321,13 @@ export default function TravelMap({
       const d = p.day || 'Ngày 1';
       dayCounters[d] = (dayCounters[d] || 0) + 1;
       if (activeRouteDay && d !== activeRouteDay) return;
+      if (activeRoutePlaceId && !activeRouteDay && p.id !== activeRoutePlaceId) {
+        return;
+      }
       const orderInDay = dayCounters[d];
       const isDayActive = activeRouteDay === d;
-      const bg = isDayActive ? '#ff5e1a' : '#0ea5e9';
+      const isPlaceSelected = activeRoutePlaceId === p.id;
+      const bg = isDayActive || isPlaceSelected ? '#ff5e1a' : '#0ea5e9';
 
       const numberedIcon = L.divIcon({
         className: 'custom-numbered-pin',
@@ -396,85 +390,27 @@ export default function TravelMap({
     }
   }, [mapReady, trip, activeRouteDay, activeRoutePlaceId, fitTrigger]);
 
-  // Draw route to single selected place
+  // Focus single selected place (only that location is shown on the map)
   useEffect(() => {
-    let cancelled = false;
-    async function drawSingleRoute() {
-      const map = mapRef.current;
-      const L = leafletRef.current;
-      const routeLayer = routeLayerRef.current;
-      if (!map || !L || !routeLayer || !trip || !activeRoutePlaceId || activeRouteDay) {
-        return;
-      }
-
-      routeLayer.clearLayers();
-      const place = (trip.places || []).find((p) => p.id === activeRoutePlaceId);
-      if (!hasValidCoords(place)) return;
-
-      const routeKey = `${trip.id}:${activeRoutePlaceId}:${focusPlaceTrigger}:${place.lat},${place.lon}:${trip.baseHotel?.lat ?? ''},${trip.baseHotel?.lon ?? ''}`;
-      const shouldFit = lastSingleRouteKeyRef.current !== routeKey;
-      lastSingleRouteKeyRef.current = routeKey;
-
-      if (hasValidCoords(trip.baseHotel)) {
-        let coords =
-          Array.isArray(place.routeCoords) && place.routeCoords.length > 1
-            ? place.routeCoords
-            : null;
-        if (!coords) {
-          const osrm = await fetchOSRMRoute(
-            trip.baseHotel.lat,
-            trip.baseHotel.lon,
-            place.lat,
-            place.lon
-          );
-          if (cancelled) return;
-          coords = osrm.coords;
-          if (osrm.coords) {
-            callbacksRef.current.onPlaceRouteResolved(
-              place.id,
-              osrm.distanceKm,
-              osrm.durationMin,
-              osrm.coords
-            );
-          }
-        }
-        if (coords) {
-          const poly = L.polyline(coords, {
-            color: '#ff5e1a',
-            weight: 4.5,
-            opacity: 0.9,
-          });
-          routeLayer.addLayer(poly);
-          if (shouldFit) {
-            safeFitBounds(map, containerRef.current, poly.getBounds(), {
-              padding: [55, 55],
-              maxZoom: 15,
-            });
-          }
-        } else {
-          const straight = L.polyline(
-            [
-              [trip.baseHotel.lat, trip.baseHotel.lon],
-              [place.lat, place.lon],
-            ],
-            { color: '#22d3ee', weight: 3.5, dashArray: '8 8', opacity: 0.85 }
-          );
-          routeLayer.addLayer(straight);
-          if (shouldFit) {
-            safeFitBounds(map, containerRef.current, straight.getBounds(), {
-              padding: [55, 55],
-              maxZoom: 15,
-            });
-          }
-        }
-      } else if (shouldFit) {
-        safeFlyTo(map, containerRef.current, place.lat, place.lon, 15, 0.7);
-      }
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    const routeLayer = routeLayerRef.current;
+    if (!map || !L || !routeLayer || !trip || !activeRoutePlaceId || activeRouteDay) {
+      lastSingleRouteKeyRef.current = null;
+      return;
     }
-    drawSingleRoute();
-    return () => {
-      cancelled = true;
-    };
+
+    routeLayer.clearLayers();
+    const place = (trip.places || []).find((p) => p.id === activeRoutePlaceId);
+    if (!hasValidCoords(place)) return;
+
+    const routeKey = `${trip.id}:${activeRoutePlaceId}:${focusPlaceTrigger}:${place.lat},${place.lon}`;
+    const shouldFit = lastSingleRouteKeyRef.current !== routeKey;
+    lastSingleRouteKeyRef.current = routeKey;
+
+    if (shouldFit) {
+      safeFlyTo(map, containerRef.current, place.lat, place.lon, 15, 0.7);
+    }
   }, [mapReady, trip, activeRoutePlaceId, activeRouteDay, focusPlaceTrigger]);
 
   // Draw multi-leg route for an entire day

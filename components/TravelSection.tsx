@@ -633,26 +633,6 @@ export default function TravelSection({
     []
   );
 
-  const handlePlaceRouteResolved = useCallback(
-    (
-      placeId: string,
-      distanceKm: number,
-      durationMin: number,
-      routeCoords: [number, number][] | null
-    ) => {
-      if (!activeTrip) return;
-      const target = (activeTrip.places || []).find((p) => p.id === placeId);
-      if (!target || (target.routeCoords && target.routeCoords.length > 1)) {
-        return;
-      }
-      const nextPlaces = (activeTrip.places || []).map((p) =>
-        p.id === placeId ? { ...p, distanceKm, durationMin, routeCoords } : p
-      );
-      onUpdateTrip({ ...activeTrip, places: nextPlaces });
-    },
-    [activeTrip, onUpdateTrip]
-  );
-
   async function moveTripOrder(tripIdx: number, delta: -1 | 1) {
     const targetIdx = tripIdx + delta;
     if (targetIdx < 0 || targetIdx >= trips.length) return;
@@ -674,6 +654,17 @@ export default function TravelSection({
   const sortedDays = Object.keys(placesByDay).sort((a, b) =>
     a.localeCompare(b, 'vi', { numeric: true })
   );
+
+  const selectedPlace =
+    activeRoutePlaceId && !activeRouteDay
+      ? (activeTrip?.places || []).find((p) => p.id === activeRoutePlaceId) ??
+        null
+      : null;
+  const selectedPlaceOrder = selectedPlace
+    ? (placesByDay[selectedPlace.day || 'Ngày 1'] || []).findIndex(
+        (p) => p.id === selectedPlace.id
+      ) + 1
+    : 0;
 
   const activeTotals = calculatePlannedTotals(activeTrip);
   const activePlacesCost = activeTotals.playCost + activeTotals.foodCost;
@@ -2377,26 +2368,172 @@ export default function TravelSection({
                   </div>
                 )}
 
-                <TravelMap
-                  trip={activeTrip}
-                  mapIsDark={mapIsDark}
-                  mapPickMode={mapPickMode}
-                  activeRoutePlaceId={activeRoutePlaceId}
-                  activeRouteDay={activeRouteDay}
-                  previewSearchItem={previewSearchItem}
-                  fitTrigger={fitTrigger}
-                  focusHotelTrigger={focusHotelTrigger}
-                  focusPlaceTrigger={focusPlaceTrigger}
-                  mobileOpen={showMobileMap}
-                  onSelectPlaceMarker={(placeId) => {
-                    setActiveRouteDay(null);
-                    setActiveRoutePlaceId(placeId);
-                  }}
-                  onSelectPreviewSearch={handleSelectPreviewSearch}
-                  onPickPointFromMap={handlePickPointFromMap}
-                  onLegStatsResolved={handleLegStatsResolved}
-                  onPlaceRouteResolved={handlePlaceRouteResolved}
-                />
+                <div className="relative flex-1">
+                  <TravelMap
+                    trip={activeTrip}
+                    mapIsDark={mapIsDark}
+                    mapPickMode={mapPickMode}
+                    activeRoutePlaceId={activeRoutePlaceId}
+                    activeRouteDay={activeRouteDay}
+                    previewSearchItem={previewSearchItem}
+                    fitTrigger={fitTrigger}
+                    focusHotelTrigger={focusHotelTrigger}
+                    focusPlaceTrigger={focusPlaceTrigger}
+                    mobileOpen={showMobileMap}
+                    onSelectPlaceMarker={(placeId) => {
+                      setActiveRouteDay(null);
+                      setActiveRoutePlaceId(placeId);
+                    }}
+                    onSelectPreviewSearch={handleSelectPreviewSearch}
+                    onPickPointFromMap={handlePickPointFromMap}
+                    onLegStatsResolved={handleLegStatsResolved}
+                  />
+
+                  {selectedPlace &&
+                    (() => {
+                      const tagMeta = getPlaceTagMeta(
+                        selectedPlace.tag || 'Vui chơi'
+                      );
+                      const durLabel =
+                        selectedPlace.playDuration ||
+                        calcDurationLabel(
+                          selectedPlace.timeStart,
+                          selectedPlace.timeEnd
+                        );
+                      const autoGmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        `${selectedPlace.name} ${selectedPlace.lat ?? ''},${selectedPlace.lon ?? ''}`
+                      )}`;
+                      const gmapsSearchUrl =
+                        sanitizeHttpUrl(selectedPlace.gmapsUrl) || autoGmapsUrl;
+                      const gmapsDirUrl =
+                        hasValidCoords(activeTrip?.baseHotel) &&
+                        hasValidCoords(selectedPlace)
+                          ? `https://www.google.com/maps/dir/?api=1&origin=${activeTrip.baseHotel.lat},${activeTrip.baseHotel.lon}&destination=${selectedPlace.lat},${selectedPlace.lon}`
+                          : gmapsSearchUrl;
+
+                      return (
+                        <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[340px] z-[500] rounded-xl border border-sport-orange/50 bg-matte-950/95 backdrop-blur-md p-3 shadow-2xl space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="px-2 py-0.5 rounded-md bg-sport-orange/20 border border-sport-orange/40 text-[10px] font-extrabold text-sport-orange">
+                                {selectedPlace.day || 'Ngày 1'}
+                                {selectedPlaceOrder > 0
+                                  ? ` • #${selectedPlaceOrder}`
+                                  : ''}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${tagMeta.cls}`}
+                              >
+                                <i className={`${tagMeta.icon} mr-1`} />
+                                {selectedPlace.tag || 'Vui chơi'}
+                              </span>
+                              <span className="text-[10px] font-mono font-bold text-amber-400">
+                                ★{' '}
+                                {Number(selectedPlace.rating || 4.5).toFixed(1)}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRoutePlaceId(null);
+                                setFitTrigger((c) => c + 1);
+                              }}
+                              title="Đóng và hiện tất cả địa điểm"
+                              className="w-6 h-6 rounded-lg bg-white/5 hover:bg-rose-500/20 text-gray-400 hover:text-rose-300 flex items-center justify-center shrink-0 transition-colors"
+                            >
+                              <i className="fa-solid fa-xmark text-xs" />
+                            </button>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm font-extrabold text-white leading-snug line-clamp-1">
+                              {selectedPlace.name}
+                            </h4>
+                            {!hasValidCoords(selectedPlace) && (
+                              <p className="text-[10px] text-amber-300 mt-0.5">
+                                <i className="fa-solid fa-triangle-exclamation mr-1" />
+                                Địa điểm này chưa có tọa độ trên bản đồ
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            {(selectedPlace.timeStart ||
+                              selectedPlace.timeEnd ||
+                              durLabel) && (
+                              <span className="text-gray-200 font-semibold">
+                                <i className="fa-regular fa-clock text-sport-cyanBright mr-1" />
+                                {selectedPlace.timeStart || '--:--'} -{' '}
+                                {selectedPlace.timeEnd || '--:--'}
+                                {durLabel ? ` (${durLabel})` : ''}
+                              </span>
+                            )}
+                            {selectedPlace.distanceKm !== undefined &&
+                              selectedPlace.distanceKm !== null && (
+                                <span className="text-sport-cyanBright font-mono">
+                                  <i className="fa-solid fa-car text-sport-orange mr-1" />
+                                  {selectedPlace.distanceKm} km (~
+                                  {selectedPlace.durationMin ||
+                                    Math.max(
+                                      1,
+                                      Math.round(selectedPlace.distanceKm * 2)
+                                    )}{' '}
+                                  phút)
+                                </span>
+                              )}
+                            <span className="font-mono font-bold text-emerald-400">
+                              <i className="fa-solid fa-wallet mr-1" />
+                              {Number(selectedPlace.cost || 0).toLocaleString(
+                                'vi-VN'
+                              )}{' '}
+                              VNĐ
+                            </span>
+                          </div>
+
+                          {selectedPlace.note && (
+                            <p className="text-[11px] text-gray-300 leading-relaxed line-clamp-2 border-t border-white/10 pt-1.5">
+                              <i className="fa-regular fa-note-sticky text-gray-500 mr-1" />
+                              {selectedPlace.note}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-white/10">
+                            <div className="flex items-center gap-1.5">
+                              <a
+                                href={gmapsSearchUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-1 rounded-md bg-white/5 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold transition-colors"
+                              >
+                                <i className="fa-brands fa-google mr-1" />
+                                Đánh giá &amp; Ảnh
+                              </a>
+                              <a
+                                href={gmapsDirUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-1 rounded-md bg-sport-cyan/15 hover:bg-sport-cyan text-sport-cyanBright hover:text-matte-950 border border-sport-cyan/30 text-[10px] font-bold transition-colors"
+                              >
+                                <i className="fa-solid fa-diamond-turn-right mr-1" />
+                                Chỉ đường
+                              </a>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRoutePlaceId(null);
+                                setFitTrigger((c) => c + 1);
+                              }}
+                              className="px-2 py-1 rounded-md bg-matte-800 hover:bg-matte-700 text-gray-200 border border-white/10 text-[10px] font-bold transition-colors"
+                            >
+                              <i className="fa-solid fa-expand mr-1" />
+                              Hiện tất cả
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                </div>
               </div>
             </div>
           </div>
