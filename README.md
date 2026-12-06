@@ -46,7 +46,7 @@ npm run dev                  # http://localhost:3000
 | `SUPABASE_SERVICE_ROLE_KEY` | có | như trên. **Chỉ dùng ở server**, không thêm `NEXT_PUBLIC_` |
 | `ADMIN_TOKEN` | có | tự sinh: `openssl rand -hex 32` |
 | `ALLOW_RESET` | không (mặc định `false`) | đặt `true` ở local khi cần reset dữ liệu mẫu |
-| `NEXT_PUBLIC_GEOAPIFY_API_KEY` | có (cho bản đồ) | https://myprojects.geoapify.com — nên giới hạn theo referrer |
+| `NEXT_GEOAPIFY_API_KEY` | không (fallback OSM/OSRM nếu thiếu) | https://myprojects.geoapify.com — **chỉ dùng ở server** qua `/api/geo` |
 
 Mẫu đầy đủ trong [`.env.example`](.env.example). Repo không chứa file `.env.local` thật.
 

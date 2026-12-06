@@ -7,7 +7,7 @@ import {
   extractLegCoords,
   fetchOSRMMultiRoute,
   fetchOSRMRoute,
-  GEOAPIFY_API_KEY,
+  getMapTileConfig,
   reverseGeocodeGeoapify,
   type GeocodeResult,
 } from '@/lib/geo-client';
@@ -241,11 +241,7 @@ export default function TravelMap({
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
     }
-    const url = mapIsDark
-      ? `https://maps.geoapify.com/v1/tile/dark-matter/{z}/{x}/{y}.png?apiKey=${GEOAPIFY_API_KEY}`
-      : `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${GEOAPIFY_API_KEY}`;
-    const attr =
-      'Powered by <a href="https://www.geoapify.com/" target="_blank">Geoapify</a> | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+    const { url, attribution: attr } = getMapTileConfig(mapIsDark);
     tileLayerRef.current = L.tileLayer(url, { attribution: attr, maxZoom: 20 }).addTo(
       map
     );

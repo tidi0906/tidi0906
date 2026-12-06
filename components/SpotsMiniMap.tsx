@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type LType from 'leaflet';
 import type { SpotPoolItem, Trip } from '@/lib/types';
 import {
-  GEOAPIFY_API_KEY,
+  getMapTileConfig,
   reverseGeocodeGeoapify,
   type GeocodeResult,
 } from '@/lib/geo-client';
@@ -133,11 +133,9 @@ export default function SpotsMiniMap({
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
     }
-    const tileUrl = mapIsDark
-      ? `https://maps.geoapify.com/v1/tile/dark-matter/{z}/{x}/{y}.png?apiKey=${GEOAPIFY_API_KEY}`
-      : `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${GEOAPIFY_API_KEY}`;
+    const { url: tileUrl, attribution } = getMapTileConfig(mapIsDark);
     tileLayerRef.current = L.tileLayer(tileUrl, {
-      attribution: 'Powered by Geoapify | &copy; OpenStreetMap',
+      attribution,
       maxZoom: 20,
     }).addTo(map);
   }, [mapReady, mapIsDark]);

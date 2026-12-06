@@ -1,5 +1,13 @@
-export const GEOAPIFY_API_KEY =
-  process.env.NEXT_PUBLIC_GEOAPIFY_API_KEY || 'a0bc945c875c421e846cdaa27868e330';
+/** Returns same-origin tile proxy URL and attribution so API keys stay server-only. */
+export function getMapTileConfig(isDark: boolean): { url: string; attribution: string } {
+  return {
+    url: isDark
+      ? '/api/geo/tiles/dark-matter/{z}/{x}/{y}.png'
+      : '/api/geo/tiles/osm-bright/{z}/{x}/{y}.png',
+    attribution:
+      'Powered by <a href="https://www.geoapify.com/" target="_blank">Geoapify</a> | &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+  };
+}
 
 export interface GeocodeResult {
   display_name: string;
@@ -51,35 +59,33 @@ export function haversineKm(
 
 export async function geocodeNominatim(query: string): Promise<GeocodeResult[]> {
   try {
-    const geoUrl = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
-      query
-    )}&limit=6&lang=vi&format=json&apiKey=${GEOAPIFY_API_KEY}`;
+    const geoUrl = `/api/geo?action=geocode&q=${encodeURIComponent(query)}`;
     const geoRes = await fetch(geoUrl);
-    if (geoRes.ok) {
-      const geoData = await geoRes.json();
-      if (geoData && Array.isArray(geoData.results)) {
-        return geoData.results.map(
-          (r: {
-            formatted?: string;
-            name?: string;
-            address_line1?: string;
-            address_line2?: string;
-            lat: number;
-            lon: number;
-          }) => ({
-            display_name:
-              r.formatted ||
-              [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', '),
-            name: r.name || r.address_line1 || (r.formatted || '').split(',')[0],
-            lat: r.lat,
-            lon: r.lon,
-          })
-        );
+      if (geoRes.ok) {
+        const geoData = await geoRes.json();
+        if (geoData && Array.isArray(geoData.results)) {
+          return geoData.results.map(
+            (r: {
+              formatted?: string;
+              name?: string;
+              address_line1?: string;
+              address_line2?: string;
+              lat: number;
+              lon: number;
+            }) => ({
+              display_name:
+                r.formatted ||
+                [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', '),
+              name: r.name || r.address_line1 || (r.formatted || '').split(',')[0],
+              lat: r.lat,
+              lon: r.lon,
+            })
+          );
+        }
       }
+    } catch {
+      // Fallback to Nominatim below
     }
-  } catch {
-    // Fallback to Nominatim below
-  }
   const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
     query
   )}&limit=6&accept-language=vi`;
@@ -93,28 +99,28 @@ export async function reverseGeocodeGeoapify(
   lon: number
 ): Promise<{ name: string; displayName: string }> {
   try {
-    const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lon}&lang=vi&format=json&apiKey=${GEOAPIFY_API_KEY}`;
+    const url = `/api/geo?action=reverse&lat=${lat}&lon=${lon}`;
     const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      const r = data?.results?.[0];
-      if (r) {
-        const displayName =
-          r.formatted ||
-          [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', ');
-        const shortName =
-          r.name ||
-          r.address_line1 ||
-          (displayName ? displayName.split(',')[0] : '');
-        return {
-          name: shortName || `Điểm (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
-          displayName: displayName || `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
-        };
+      if (res.ok) {
+        const data = await res.json();
+        const r = data?.results?.[0];
+        if (r) {
+          const displayName =
+            r.formatted ||
+            [r.name, r.address_line1, r.address_line2].filter(Boolean).join(', ');
+          const shortName =
+            r.name ||
+            r.address_line1 ||
+            (displayName ? displayName.split(',')[0] : '');
+          return {
+            name: shortName || `Điểm (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
+            displayName: displayName || `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
+          };
+        }
       }
+    } catch {
+      // Fallback below
     }
-  } catch {
-    // Fallback below
-  }
   return {
     name: `Điểm đã ghim (${lat.toFixed(4)}, ${lon.toFixed(4)})`,
     displayName: `Tọa độ: ${lat.toFixed(5)}, ${lon.toFixed(5)}`,
@@ -128,27 +134,29 @@ export async function fetchOSRMRoute(
   lon2: number
 ): Promise<RouteResult> {
   try {
-    const geoUrl = `https://api.geoapify.com/v1/routing?waypoints=${lat1},${lon1}|${lat2},${lon2}&mode=drive&apiKey=${GEOAPIFY_API_KEY}`;
+    const geoUrl = `/api/geo?action=route&waypoints=${encodeURIComponent(
+      `${lat1},${lon1}|${lat2},${lon2}`
+    )}`;
     const geoRes = await fetch(geoUrl);
-    if (geoRes.ok) {
-      const geoData = await geoRes.json();
-      const feat = geoData?.features?.[0];
-      if (feat?.properties && feat?.geometry) {
-        const rawCoords: [number, number][] =
-          feat.geometry.type === 'MultiLineString'
-            ? feat.geometry.coordinates.flat()
-            : feat.geometry.coordinates || [];
-        const coords: [number, number][] = rawCoords.map(([lon, lat]) => [lat, lon]);
-        return {
-          distanceKm: Number(((feat.properties.distance || 0) / 1000).toFixed(1)),
-          durationMin: Math.max(1, Math.round((feat.properties.time || 0) / 60)),
-          coords,
-        };
+      if (geoRes.ok) {
+        const geoData = await geoRes.json();
+        const feat = geoData?.features?.[0];
+        if (feat?.properties && feat?.geometry) {
+          const rawCoords: [number, number][] =
+            feat.geometry.type === 'MultiLineString'
+              ? feat.geometry.coordinates.flat()
+              : feat.geometry.coordinates || [];
+          const coords: [number, number][] = rawCoords.map(([lon, lat]) => [lat, lon]);
+          return {
+            distanceKm: Number(((feat.properties.distance || 0) / 1000).toFixed(1)),
+            durationMin: Math.max(1, Math.round((feat.properties.time || 0) / 60)),
+            coords,
+          };
+        }
       }
+    } catch {
+      // Fallback to OSRM below
     }
-  } catch {
-    // Fallback to OSRM below
-  }
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
     const res = await fetch(url);
@@ -182,44 +190,44 @@ export async function fetchOSRMMultiRoute(
   if (!Array.isArray(waypoints) || waypoints.length < 2) return null;
   try {
     const wpStr = waypoints.map((w) => `${w.lat},${w.lon}`).join('|');
-    const geoUrl = `https://api.geoapify.com/v1/routing?waypoints=${wpStr}&mode=drive&apiKey=${GEOAPIFY_API_KEY}`;
+    const geoUrl = `/api/geo?action=route&waypoints=${encodeURIComponent(wpStr)}`;
     const geoRes = await fetch(geoUrl);
-    if (geoRes.ok) {
-      const geoData = await geoRes.json();
-      const feat = geoData?.features?.[0];
-      if (feat?.properties && feat?.geometry) {
-        const props = feat.properties;
-        const geomCoords =
-          feat.geometry.type === 'MultiLineString'
-            ? feat.geometry.coordinates
-            : [feat.geometry.coordinates];
-        const rawLegs = Array.isArray(props.legs) ? props.legs : [];
-        const legs: MultiRouteLeg[] = rawLegs.map(
-          (l: { distance?: number; time?: number }, idx: number) => ({
-            distance: Number(l.distance) || 0,
-            duration: Number(l.time) || 0,
-            coords: Array.isArray(geomCoords[idx])
-              ? geomCoords[idx].map(([lon, lat]: [number, number]) => [lat, lon])
-              : null,
-          })
-        );
-        const allCoords: [number, number][] = [];
-        legs.forEach((l) => {
-          if (Array.isArray(l.coords)) l.coords.forEach((c) => allCoords.push(c));
-        });
-        if (legs.length === waypoints.length - 1) {
-          return {
-            distanceKm: Number(((props.distance || 0) / 1000).toFixed(1)),
-            durationMin: Math.max(1, Math.round((props.time || 0) / 60)),
-            legs,
-            coords: allCoords,
-          };
+      if (geoRes.ok) {
+        const geoData = await geoRes.json();
+        const feat = geoData?.features?.[0];
+        if (feat?.properties && feat?.geometry) {
+          const props = feat.properties;
+          const geomCoords =
+            feat.geometry.type === 'MultiLineString'
+              ? feat.geometry.coordinates
+              : [feat.geometry.coordinates];
+          const rawLegs = Array.isArray(props.legs) ? props.legs : [];
+          const legs: MultiRouteLeg[] = rawLegs.map(
+            (l: { distance?: number; time?: number }, idx: number) => ({
+              distance: Number(l.distance) || 0,
+              duration: Number(l.time) || 0,
+              coords: Array.isArray(geomCoords[idx])
+                ? geomCoords[idx].map(([lon, lat]: [number, number]) => [lat, lon])
+                : null,
+            })
+          );
+          const allCoords: [number, number][] = [];
+          legs.forEach((l) => {
+            if (Array.isArray(l.coords)) l.coords.forEach((c) => allCoords.push(c));
+          });
+          if (legs.length === waypoints.length - 1) {
+            return {
+              distanceKm: Number(((props.distance || 0) / 1000).toFixed(1)),
+              durationMin: Math.max(1, Math.round((props.time || 0) / 60)),
+              legs,
+              coords: allCoords,
+            };
+          }
         }
       }
+    } catch {
+      // Fallback to OSRM below
     }
-  } catch {
-    // Fallback to OSRM below
-  }
   try {
     const coordStr = waypoints.map((w) => `${w.lon},${w.lat}`).join(';');
     const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
