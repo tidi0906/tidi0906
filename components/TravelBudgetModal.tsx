@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ActualExpense, ExtraCost, HotelRoom, Trip } from '@/lib/types';
 import {
   buildPlannedSnapshotItems,
@@ -14,11 +14,68 @@ interface TravelBudgetModalProps {
   onUpdateTrip: (updated: Trip) => void;
 }
 
+function nextBudgetId(prefix: string): string {
+  return `${prefix}-${Date.now()}`;
+}
+
 export default function TravelBudgetModal({
-  trip,
+  trip: propTrip,
   onClose,
   onUpdateTrip,
 }: TravelBudgetModalProps) {
+  const [trip, setTrip] = useState<Trip>(propTrip);
+  const pendingTripRef = useRef<Trip | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onUpdateTripRef = useRef(onUpdateTrip);
+
+  useEffect(() => {
+    onUpdateTripRef.current = onUpdateTrip;
+  }, [onUpdateTrip]);
+
+  useEffect(() => {
+    if (!pendingTripRef.current) {
+      setTrip(propTrip);
+    }
+  }, [propTrip]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      if (pendingTripRef.current) {
+        onUpdateTripRef.current(pendingTripRef.current);
+        pendingTripRef.current = null;
+      }
+    };
+  }, []);
+
+  function commitTripImmediate(nextTrip: Trip) {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    pendingTripRef.current = null;
+    setTrip(nextTrip);
+    onUpdateTrip(nextTrip);
+  }
+
+  function scheduleTripUpdate(nextTrip: Trip) {
+    setTrip(nextTrip);
+    pendingTripRef.current = nextTrip;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      const pending = pendingTripRef.current;
+      pendingTripRef.current = null;
+      debounceTimerRef.current = null;
+      if (pending) {
+        onUpdateTripRef.current(pending);
+      }
+    }, 450);
+  }
+
   const [activeTab, setActiveTab] = useState<'planned' | 'actual'>('planned');
 
   // Add room form state
@@ -43,7 +100,7 @@ export default function TravelBudgetModal({
   const hotelRooms = trip.hotelRooms || [];
   const actuals = trip.actualExpenses || [];
 
-  function syncHotelRooms(nextRooms: HotelRoom[]) {
+  function syncHotelRooms(nextRooms: HotelRoom[], immediate = true) {
     const nextHotelCost = nextRooms.reduce((sum, r) => {
       const qty = Math.max(1, Number(r.quantity) || 1);
       const nights = Math.max(1, Number(r.nights) || 1);
@@ -51,20 +108,25 @@ export default function TravelBudgetModal({
       return sum + qty * nights * price;
     }, 0);
 
-    onUpdateTrip({
+    const nextTrip: Trip = {
       ...trip,
       hotelRooms: nextRooms,
       baseHotel: trip.baseHotel
         ? { ...trip.baseHotel, cost: nextHotelCost }
         : trip.baseHotel,
-    });
+    };
+    if (immediate) {
+      commitTripImmediate(nextTrip);
+    } else {
+      scheduleTripUpdate(nextTrip);
+    }
   }
 
   function handleAddRoom(e: React.FormEvent) {
     e.preventDefault();
     if (!roomName.trim()) return;
     const nextRoom: HotelRoom = {
-      id: `rm-${Date.now()}`,
+      id: nextBudgetId('rm'),
       name: roomName.trim(),
       quantity: Math.max(1, parseInt(roomQty, 10) || 1),
       nights: Math.max(1, parseInt(roomNights, 10) || 1),
@@ -98,7 +160,7 @@ export default function TravelBudgetModal({
       }
       return r;
     });
-    syncHotelRooms(nextRooms);
+    syncHotelRooms(nextRooms, false);
   }
 
   function handleDeleteRoom(roomId: string) {
@@ -109,7 +171,7 @@ export default function TravelBudgetModal({
     const nextPlaces = (trip.places || []).map((p) =>
       p.id === placeId ? { ...p, mealType } : p
     );
-    onUpdateTrip({ ...trip, places: nextPlaces });
+    commitTripImmediate({ ...trip, places: nextPlaces });
   }
 
   function handleAddExtraCost(e: React.FormEvent) {
@@ -117,12 +179,12 @@ export default function TravelBudgetModal({
     const amt = Math.max(0, Number(extraAmount) || 0);
     if (!extraName.trim() || amt <= 0) return;
     const nextExtra: ExtraCost = {
-      id: `ec-${Date.now()}`,
+      id: nextBudgetId('ec'),
       name: extraName.trim(),
       amount: amt,
       mode: extraMode,
     };
-    onUpdateTrip({
+    commitTripImmediate({
       ...trip,
       extraCosts: [...(trip.extraCosts || []), nextExtra],
     });
@@ -131,7 +193,7 @@ export default function TravelBudgetModal({
   }
 
   function handleDeleteExtraCost(costId: string) {
-    onUpdateTrip({
+    commitTripImmediate({
       ...trip,
       extraCosts: (trip.extraCosts || []).filter((c) => c.id !== costId),
     });
@@ -139,11 +201,27 @@ export default function TravelBudgetModal({
 
   function syncActualFromPlanned() {
     const plannedItems = buildPlannedSnapshotItems(trip);
+    const matchedKeys = new Set(plannedItems.map((pi) => pi.sourceKey));
     const existingByKey: Record<string, ActualExpense> = {};
     actuals.forEach((a) => {
       if (a.sourceKey) existingByKey[a.sourceKey] = a;
     });
     const customItems = actuals.filter((a) => !a.sourceKey);
+    // Preserve orphan rows (planned item removed/renamed) that already have user actuals/payers/notes
+    const orphanItems: ActualExpense[] = actuals
+      .filter(
+        (a) =>
+          Boolean(a.sourceKey) &&
+          !matchedKeys.has(a.sourceKey as string) &&
+          ((Number(a.actualAmount) || 0) > 0 ||
+            (Array.isArray(a.payers) && a.payers.length > 0) ||
+            Boolean(a.note?.trim()))
+      )
+      .map((a) => ({
+        ...a,
+        sourceKey: null,
+        plannedAmount: 0,
+      }));
     const synced: ActualExpense[] = plannedItems.map((pi, idx) => {
       const prev = existingByKey[pi.sourceKey];
       if (prev) {
@@ -165,7 +243,10 @@ export default function TravelBudgetModal({
         payers: [],
       };
     });
-    onUpdateTrip({ ...trip, actualExpenses: [...synced, ...customItems] });
+    commitTripImmediate({
+      ...trip,
+      actualExpenses: [...synced, ...orphanItems, ...customItems],
+    });
   }
 
   function switchTab(tab: 'planned' | 'actual') {
@@ -187,11 +268,11 @@ export default function TravelBudgetModal({
       }
       return { ...a, note: val };
     });
-    onUpdateTrip({ ...trip, actualExpenses: next });
+    scheduleTripUpdate({ ...trip, actualExpenses: next });
   }
 
   function deleteActualExpense(expenseId: string) {
-    onUpdateTrip({
+    commitTripImmediate({
       ...trip,
       actualExpenses: actuals.filter((a) => a.id !== expenseId),
     });
@@ -216,7 +297,7 @@ export default function TravelBudgetModal({
         ],
       };
     });
-    onUpdateTrip({ ...trip, actualExpenses: next });
+    commitTripImmediate({ ...trip, actualExpenses: next });
   }
 
   function updateActualPayer(
@@ -239,7 +320,7 @@ export default function TravelBudgetModal({
         }),
       };
     });
-    onUpdateTrip({ ...trip, actualExpenses: next });
+    scheduleTripUpdate({ ...trip, actualExpenses: next });
   }
 
   function deleteActualPayer(expenseId: string, payerId: string) {
@@ -248,7 +329,7 @@ export default function TravelBudgetModal({
         ? a
         : { ...a, payers: (a.payers || []).filter((p) => p.id !== payerId) }
     );
-    onUpdateTrip({ ...trip, actualExpenses: next });
+    commitTripImmediate({ ...trip, actualExpenses: next });
   }
 
   function handleAddCustomActual(e: React.FormEvent) {
@@ -256,7 +337,7 @@ export default function TravelBudgetModal({
     if (!actName.trim()) return;
     const amt = Math.max(0, Number(actAmount) || 0);
     const nextItem: ActualExpense = {
-      id: `act-${Date.now()}`,
+      id: nextBudgetId('act'),
       sourceKey: null,
       name: actName.trim(),
       category: actCategory,
@@ -266,7 +347,7 @@ export default function TravelBudgetModal({
       payers: actPayer.trim()
         ? [
             {
-              id: `pay-${Date.now()}`,
+              id: nextBudgetId('pay'),
               name: actPayer.trim(),
               amount: amt,
               note: '',
@@ -274,7 +355,7 @@ export default function TravelBudgetModal({
           ]
         : [],
     };
-    onUpdateTrip({ ...trip, actualExpenses: [...actuals, nextItem] });
+    commitTripImmediate({ ...trip, actualExpenses: [...actuals, nextItem] });
     setActName('');
     setActAmount('');
     setActPayer('');
@@ -392,7 +473,7 @@ export default function TravelBudgetModal({
                     max={100}
                     value={totals.peopleCount}
                     onChange={(e) =>
-                      onUpdateTrip({
+                      scheduleTripUpdate({
                         ...trip,
                         peopleCount: Math.max(1, parseInt(e.target.value, 10) || 1),
                       })

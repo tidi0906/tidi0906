@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FALLBACK_IMAGE, hydrateReviewDefaults } from '@/lib/default-data';
+import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
   buildMonthlyPricesForYear,
   buildMonthlySalesForYear,
@@ -98,16 +99,15 @@ export default function ReviewDetailModal({
     setIsEditing(true);
   }
 
-  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      if (typeof ev.target?.result === 'string') {
-        setDraft((prev) => ({ ...prev, image: ev.target!.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await readAndCompressImageFile(file);
+      setDraft((prev) => ({ ...prev, image: dataUrl }));
+    } catch {
+      // Ignore invalid/oversized image
+    }
   }
 
   async function saveInlineEdits() {
@@ -229,20 +229,69 @@ export default function ReviewDetailModal({
     });
   }
 
-  async function updateMonthlyPrice(
+  const [monthlyDrafts, setMonthlyDrafts] = useState<Record<string, string>>({});
+  const monthlyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingMonthlyRef = useRef<CarReview | null>(null);
+  const onUpdateReviewRef = useRef(onUpdateReview);
+
+  useEffect(() => {
+    onUpdateReviewRef.current = onUpdateReview;
+  }, [onUpdateReview]);
+
+  useEffect(() => {
+    return () => {
+      if (monthlyTimerRef.current) {
+        clearTimeout(monthlyTimerRef.current);
+      }
+      if (pendingMonthlyRef.current) {
+        void onUpdateReviewRef.current(pendingMonthlyRef.current).catch(() => {});
+        pendingMonthlyRef.current = null;
+      }
+    };
+  }, []);
+
+  function updateMonthlyPrice(
     targetYear: number,
     monthIndex: number,
     rawVal: string
   ) {
+    const draftKey = `${safeIdx}-${targetYear}-${monthIndex}`;
+    setMonthlyDrafts((prev) => ({ ...prev, [draftKey]: rawVal }));
+
     const parsed = parseFloat(rawVal);
     if (isNaN(parsed) || parsed < 0) return;
+
     const monthly = buildMonthlyPricesForYear(activeVar, targetYear).map(
       (m, idx) => (idx === monthIndex ? { ...m, priceMillion: parsed } : m)
     );
+    const avgYearMillion = Math.round(
+      monthly.reduce((sum, m) => sum + (Number(m.priceMillion) || 0), 0) /
+        Math.max(1, monthly.length)
+    );
+
+    const hasYear = activeVar.priceHistory.some(
+      (h) => Number(h.year) === Number(targetYear)
+    );
+    const nextHist = hasYear
+      ? activeVar.priceHistory.map((h) =>
+          Number(h.year) === Number(targetYear)
+            ? { ...h, priceMillion: avgYearMillion }
+            : h
+        )
+      : [
+          ...activeVar.priceHistory,
+          {
+            year: targetYear,
+            priceMillion: avgYearMillion,
+            note: `Trung bình năm ${targetYear}`,
+          },
+        ].sort((a, b) => a.year - b.year);
+
     const nextVariants = variants.map((v, idx) =>
       idx === safeIdx
         ? {
             ...v,
+            priceHistory: nextHist,
             monthlyPrices: {
               ...(v.monthlyPrices || {}),
               [String(targetYear)]: monthly,
@@ -250,7 +299,32 @@ export default function ReviewDetailModal({
           }
         : v
     );
-    await onUpdateReview({ ...hydrated, variants: nextVariants });
+    const nextReview: CarReview = {
+      ...hydrated,
+      variants: nextVariants,
+      ...(safeIdx === 0 ? { priceHistory: nextHist } : {}),
+    };
+    pendingMonthlyRef.current = nextReview;
+
+    if (monthlyTimerRef.current) {
+      clearTimeout(monthlyTimerRef.current);
+    }
+    monthlyTimerRef.current = setTimeout(() => {
+      const pending = pendingMonthlyRef.current;
+      pendingMonthlyRef.current = null;
+      monthlyTimerRef.current = null;
+      if (pending) {
+        void onUpdateReviewRef.current(pending)
+          .then(() => {
+            setMonthlyDrafts((prev) => {
+              const next = { ...prev };
+              delete next[draftKey];
+              return next;
+            });
+          })
+          .catch(() => {});
+      }
+    }, 450);
   }
 
   async function updateYearlySales(
@@ -807,7 +881,11 @@ export default function ReviewDetailModal({
                                     type="number"
                                     step={1}
                                     min={1}
-                                    value={m.priceMillion}
+                                    value={
+                                      monthlyDrafts[
+                                        `${safeIdx}-${selectedPriceYear}-${idx}`
+                                      ] ?? m.priceMillion
+                                    }
                                     onChange={(e) =>
                                       updateMonthlyPrice(
                                         selectedPriceYear,

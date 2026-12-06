@@ -18,7 +18,7 @@ interface ReviewSectionProps {
   initialReviewId?: string | null;
   onCreateReview: (rev: CarReview) => Promise<void>;
   onUpdateReview: (rev: CarReview) => Promise<void>;
-  onDeleteReview: (reviewId: string) => Promise<void>;
+  onDeleteReview: (reviewId: string) => Promise<boolean | void>;
 }
 
 function renderStarRating(score: number) {
@@ -437,8 +437,8 @@ export default function ReviewSection({
           onClose={closeDetail}
           onUpdateReview={onUpdateReview}
           onDeleteReview={async (id) => {
-            await onDeleteReview(id);
-            closeDetail();
+            const deleted = await onDeleteReview(id);
+            if (deleted !== false) closeDetail();
           }}
           onOpenCompare={(carId) => {
             setCompareCarId(carId);

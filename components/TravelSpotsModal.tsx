@@ -89,9 +89,7 @@ export default function TravelSpotsModal({
     setPreviewItem({ item, idx });
     setShowAddForm(true);
     setSpotName(shortName);
-    if (!isNaN(lat) && !isNaN(lon)) {
-      setSpotCoords(`${lat}, ${lon}`);
-    }
+    setSpotCoords(!isNaN(lat) && !isNaN(lon) ? `${lat}, ${lon}` : '');
     if (!spotNote.trim()) {
       setSpotNote(item.display_name);
     }
@@ -106,9 +104,16 @@ export default function TravelSpotsModal({
       const parts = spotCoords
         .trim()
         .split(/[,\s]+/)
+        .filter(Boolean)
         .map(Number)
-        .filter((n) => !isNaN(n));
-      if (parts.length >= 2) {
+        .filter((n) => Number.isFinite(n));
+      if (
+        parts.length >= 2 &&
+        parts[0] >= -90 &&
+        parts[0] <= 90 &&
+        parts[1] >= -180 &&
+        parts[1] <= 180
+      ) {
         lat = parts[0];
         lon = parts[1];
       }
@@ -123,7 +128,7 @@ export default function TravelSpotsModal({
       lat,
       lon,
       gmapsUrl:
-        lat && lon
+        lat !== null && lon !== null
           ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
               `${spotName.trim()} ${lat},${lon}`
             )}`

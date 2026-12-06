@@ -1103,12 +1103,18 @@ export const DEFAULT_EXTRA_META: Record<
 };
 
 export function hydrateTripDefaults(
-  trip: Trip,
+  trip: Trip | null | undefined,
   options: { seed?: boolean } = { seed: true }
 ): Trip {
+  const safeTrip =
+    trip && typeof trip === 'object' && !Array.isArray(trip)
+      ? trip
+      : ({} as Trip);
   const shouldSeed = options.seed !== false;
-  const def = shouldSeed ? DEFAULT_TRIPS.find((d) => d.id === trip.id) : undefined;
-  const next: Trip = { ...trip };
+  const def = shouldSeed
+    ? DEFAULT_TRIPS.find((d) => d.id === safeTrip.id)
+    : undefined;
+  const next: Trip = { ...safeTrip };
   if (shouldSeed && !next.baseHotel && def?.baseHotel) {
     next.baseHotel = structuredClone(def.baseHotel);
   }
@@ -1125,12 +1131,16 @@ export function hydrateTripDefaults(
 }
 
 export function hydrateReviewDefaults(
-  rev: CarReview,
+  rev: CarReview | null | undefined,
   options: { seed?: boolean } = { seed: true }
 ): CarReview {
+  const safeRev =
+    rev && typeof rev === 'object' && !Array.isArray(rev)
+      ? rev
+      : ({} as CarReview);
   const shouldSeed = options.seed !== false;
-  const meta = shouldSeed ? DEFAULT_EXTRA_META[rev.id] : undefined;
-  const next: CarReview = { ...rev };
+  const meta = shouldSeed ? DEFAULT_EXTRA_META[safeRev.id] : undefined;
+  const next: CarReview = { ...safeRev };
   if (shouldSeed && !next.country) {
     next.country = meta ? meta.country : 'Việt Nam';
   }

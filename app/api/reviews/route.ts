@@ -32,9 +32,20 @@ export async function GET() {
       return NextResponse.json({ reviews: seeded.map((r) => r.data) });
     }
 
-    const reviews = rows.map((r) =>
-      hydrateReviewDefaults(r.data as CarReview, { seed: false })
-    );
+    const reviews = rows
+      .filter(
+        (r) =>
+          r &&
+          r.data &&
+          typeof r.data === 'object' &&
+          !Array.isArray(r.data)
+      )
+      .map((r) =>
+        hydrateReviewDefaults(
+          { ...(r.data as CarReview), id: (r.data as CarReview).id || r.id },
+          { seed: false }
+        )
+      );
     return NextResponse.json({ reviews });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';

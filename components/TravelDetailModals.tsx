@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { FALLBACK_IMAGE } from '@/lib/default-data';
 import { readAndCompressImageFile } from '@/lib/image-upload';
-import { getTripDayPlans } from '@/lib/travel-helpers';
+import { calculatePlannedTotals, getTripDayPlans } from '@/lib/travel-helpers';
 import type { DayPlan, Trip } from '@/lib/types';
 
 export function TripDetailModal({
@@ -21,12 +21,7 @@ export function TripDetailModal({
   const [draftDays, setDraftDays] = useState<DayPlan[]>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
 
-  const placesCost = (trip.places || []).reduce(
-    (s, p) => s + (Number(p.cost) || 0),
-    0
-  );
-  const hotelCost = trip.baseHotel ? Number(trip.baseHotel.cost) || 0 : 0;
-  const totalCost = placesCost + hotelCost;
+  const { grandTotal: totalCost } = calculatePlannedTotals(trip);
 
   const checklist = trip.checklist || [];
   const doneCount = checklist.filter((i) => i.done).length;

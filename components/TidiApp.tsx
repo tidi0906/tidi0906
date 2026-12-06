@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createReviewApi,
   createTripApi,
@@ -33,6 +33,10 @@ export default function TidiApp({
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'error'>(
     'idle'
   );
+  const tripPutQueuesRef = useRef<Record<string, Promise<void>>>({});
+  const tripRevRef = useRef<Record<string, number>>({});
+  const reviewPutQueuesRef = useRef<Record<string, Promise<void>>>({});
+  const reviewRevRef = useRef<Record<string, number>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadAll = useCallback(async (preserveError = false) => {
@@ -59,8 +63,28 @@ export default function TidiApp({
   }, []);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    let cancelled = false;
+    Promise.all([fetchTripsApi(), fetchReviewsApi()])
+      .then(([tripsData, reviewsData]) => {
+        if (cancelled) return;
+        setTrips(tripsData);
+        setReviews(reviewsData);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Không thể kết nối máy chủ Supabase.';
+        setErrorMessage(msg);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleCreateTrip(newTrip: Trip) {
     setSyncStatus('saving');
@@ -79,21 +103,37 @@ export default function TidiApp({
     }
   }
 
-  async function handleUpdateTrip(updated: Trip) {
+  function handleUpdateTrip(updated: Trip): Promise<void> {
+    const nextRev = (tripRevRef.current[updated.id] || 0) + 1;
+    tripRevRef.current[updated.id] = nextRev;
     setSyncStatus('saving');
     setErrorMessage(null);
     setTrips((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-    try {
-      const saved = await updateTripApi(updated);
-      setTrips((prev) => prev.map((t) => (t.id === updated.id ? saved : t)));
-      setSyncStatus('idle');
-    } catch (err) {
-      setSyncStatus('error');
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Lỗi khi cập nhật chuyến đi.'
-      );
-      await loadAll(true);
-    }
+
+    const prevQueue = tripPutQueuesRef.current[updated.id] || Promise.resolve();
+    const nextQueue = prevQueue
+      .catch(() => {})
+      .then(async () => {
+        const saved = await updateTripApi(updated);
+        if (tripRevRef.current[updated.id] === nextRev) {
+          setTrips((prev) =>
+            prev.map((t) => (t.id === updated.id ? saved : t))
+          );
+          setSyncStatus('idle');
+        }
+      })
+      .catch(async (err) => {
+        if (tripRevRef.current[updated.id] === nextRev) {
+          setSyncStatus('error');
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Lỗi khi cập nhật chuyến đi.'
+          );
+          await loadAll(true);
+        }
+        throw err;
+      });
+    tripPutQueuesRef.current[updated.id] = nextQueue.catch(() => {});
+    return nextQueue;
   }
 
   async function handleDeleteTrip(tripId: string) {
@@ -128,39 +168,59 @@ export default function TidiApp({
         err instanceof Error ? err.message : 'Lỗi khi lưu bài review.'
       );
       await loadAll(true);
+      throw err;
     }
   }
 
-  async function handleUpdateReview(updated: CarReview) {
+  function handleUpdateReview(updated: CarReview): Promise<void> {
+    const nextRev = (reviewRevRef.current[updated.id] || 0) + 1;
+    reviewRevRef.current[updated.id] = nextRev;
     setSyncStatus('saving');
     setErrorMessage(null);
     setReviews((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-    try {
-      const saved = await updateReviewApi(updated);
-      setReviews((prev) => prev.map((r) => (r.id === updated.id ? saved : r)));
-      setSyncStatus('idle');
-    } catch (err) {
-      setSyncStatus('error');
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Lỗi khi cập nhật bài review.'
-      );
-      await loadAll(true);
-    }
+
+    const prevQueue =
+      reviewPutQueuesRef.current[updated.id] || Promise.resolve();
+    const nextQueue = prevQueue
+      .catch(() => {})
+      .then(async () => {
+        const saved = await updateReviewApi(updated);
+        if (reviewRevRef.current[updated.id] === nextRev) {
+          setReviews((prev) =>
+            prev.map((r) => (r.id === updated.id ? saved : r))
+          );
+          setSyncStatus('idle');
+        }
+      })
+      .catch(async (err) => {
+        if (reviewRevRef.current[updated.id] === nextRev) {
+          setSyncStatus('error');
+          setErrorMessage(
+            err instanceof Error ? err.message : 'Lỗi khi cập nhật bài review.'
+          );
+          await loadAll(true);
+        }
+        throw err;
+      });
+    reviewPutQueuesRef.current[updated.id] = nextQueue.catch(() => {});
+    return nextQueue;
   }
 
-  async function handleDeleteReview(reviewId: string) {
-    if (!confirm('Bạn có chắc chắn muốn xóa bài review xe này?')) return;
+  async function handleDeleteReview(reviewId: string): Promise<boolean> {
+    if (!confirm('Bạn có chắc chắn muốn xóa bài review xe này?')) return false;
     setSyncStatus('saving');
     setErrorMessage(null);
     try {
       await deleteReviewApi(reviewId);
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
       setSyncStatus('idle');
+      return true;
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi xóa bài review.'
       );
+      throw err;
     }
   }
 

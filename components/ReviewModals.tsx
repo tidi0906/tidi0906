@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { FALLBACK_IMAGE, hydrateReviewDefaults } from '@/lib/default-data';
+import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
   COUNTRIES,
   DRIVETRAINS,
@@ -38,9 +39,14 @@ export function AddReviewModal({
   const [prosRaw, setProsRaw] = useState('');
   const [consRaw, setConsRaw] = useState('');
   const [comment, setComment] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
     const yr = parseInt(year, 10) || 2025;
     const sc = Math.min(10, Math.max(1, parseFloat(score) || 8.0));
     const pros = prosRaw
@@ -100,7 +106,15 @@ export function AddReviewModal({
       comment: comment.trim(),
     });
 
-    await onCreateReview(newReview);
+    try {
+      await onCreateReview(newReview);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Không thể lưu bài review.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -409,19 +423,26 @@ export function AddReviewModal({
             />
           </div>
 
+          {submitError && (
+            <div className="mb-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {submitError}
+            </div>
+          )}
           <div className="pt-3 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-gray-300 text-sm font-semibold"
+              disabled={isSubmitting}
+              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 disabled:opacity-50 text-gray-300 text-sm font-semibold"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-matte-950 text-sm font-extrabold shadow-glow-cyan"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-cyan to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 disabled:opacity-50 text-matte-950 text-sm font-extrabold shadow-glow-cyan"
             >
-              Đăng Review
+              {isSubmitting ? 'Đang lưu...' : 'Đăng Review'}
             </button>
           </div>
         </form>
@@ -451,21 +472,25 @@ export function AddVariantModal({
   const [prosRaw, setProsRaw] = useState('');
   const [consRaw, setConsRaw] = useState('');
   const [comment, setComment] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      if (typeof ev.target?.result === 'string') {
-        setImage(ev.target.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await readAndCompressImageFile(file);
+      setImage(dataUrl);
+    } catch {
+      // Ignore invalid/oversized image
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
     const vScore = Math.min(10, Math.max(1, parseFloat(score) || 8.5));
     const priceNum = parseInt(String(price).replace(/\D/g, ''), 10) || 650;
     const baseMillion =
@@ -515,7 +540,15 @@ export function AddVariantModal({
       },
     };
 
-    await onAddVariant(newVariant);
+    try {
+      await onAddVariant(newVariant);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Không thể lưu phiên bản.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -747,19 +780,26 @@ export function AddVariantModal({
             />
           </div>
 
+          {submitError && (
+            <div className="mb-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {submitError}
+            </div>
+          )}
           <div className="pt-3 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 text-gray-300 text-sm font-semibold"
+              disabled={isSubmitting}
+              className="px-4 py-2.5 rounded-xl bg-matte-800 hover:bg-matte-700 disabled:opacity-50 text-gray-300 text-sm font-semibold"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 text-white text-sm font-extrabold shadow-glow-orange"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sport-orange to-orange-600 hover:from-sport-orangeHover hover:to-orange-500 disabled:opacity-50 text-white text-sm font-extrabold shadow-glow-orange"
             >
-              Lưu Phiên Bản
+              {isSubmitting ? 'Đang lưu...' : 'Lưu Phiên Bản'}
             </button>
           </div>
         </form>

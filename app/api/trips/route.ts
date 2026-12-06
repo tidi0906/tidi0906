@@ -33,9 +33,20 @@ export async function GET() {
       return NextResponse.json({ trips: seeded.map((r) => r.data) });
     }
 
-    const trips = rows.map((r) =>
-      hydrateTripDefaults(r.data as Trip, { seed: false })
-    );
+    const trips = rows
+      .filter(
+        (r) =>
+          r &&
+          r.data &&
+          typeof r.data === 'object' &&
+          !Array.isArray(r.data)
+      )
+      .map((r) =>
+        hydrateTripDefaults(
+          { ...(r.data as Trip), id: (r.data as Trip).id || r.id },
+          { seed: false }
+        )
+      );
     return NextResponse.json({ trips });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';

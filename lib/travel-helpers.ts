@@ -95,8 +95,21 @@ export function inferMealSlot(place: TripPlace): 'Sáng' | 'Trưa' | 'Tối' | '
   return 'Trưa';
 }
 
-export function calculatePlannedTotals(trip: Trip) {
-  const peopleCount = Math.max(1, parseInt(String(trip.peopleCount || 2), 10) || 1);
+export function calculatePlannedTotals(trip: Trip | null) {
+  if (!trip) {
+    return {
+      peopleCount: 1,
+      hotelCost: 0,
+      playPlaces: [] as TripPlace[],
+      playCost: 0,
+      foodPlaces: [] as TripPlace[],
+      foodCost: 0,
+      extraCosts: [],
+      extraTotal: 0,
+      grandTotal: 0,
+    };
+  }
+  const peopleCount = Math.max(1, parseInt(String(trip.peopleCount || 1), 10) || 1);
   const hotelCost = getTripHotelCost(trip);
   const places = Array.isArray(trip.places) ? trip.places : [];
   const playPlaces = places.filter((p) => (p.tag || 'Vui chơi') !== 'Ăn uống');

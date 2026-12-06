@@ -13,9 +13,9 @@ import {
 } from '@/lib/geo-client';
 import {
   calcDurationLabel,
+  calculatePlannedTotals,
   DAY_OPTIONS,
   getPlaceTagMeta,
-  getTripHotelCost,
   PLACE_TAGS,
 } from '@/lib/travel-helpers';
 import type { SpotPoolItem, Trip, TripPlace } from '@/lib/types';
@@ -151,12 +151,6 @@ export default function TravelSection({
   const detailTrip =
     trips.find((t) => t.id === detailTripId) || null;
 
-  useEffect(() => {
-    if (trips.length > 0 && !trips.some((t) => t.id === activeTripId)) {
-      setActiveTripId(trips[0].id);
-    }
-  }, [trips, activeTripId]);
-
   // Escape key closes local modals
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -223,28 +217,47 @@ export default function TravelSection({
       gmapsUrl: activeTrip.baseHotel?.gmapsUrl ?? '',
     };
 
-    const updatedPlaces: TripPlace[] = [];
-    for (const p of activeTrip.places || []) {
-      if (p.lat && p.lon) {
-        const osrm = await fetchOSRMRoute(lat, lon, p.lat, p.lon);
-        updatedPlaces.push({
-          ...p,
-          distanceKm: osrm.distanceKm,
-          durationMin: osrm.durationMin,
-          routeCoords: osrm.coords,
+    setHotelSearching(true);
+    setHotelError(null);
+    try {
+      const places = activeTrip.places || [];
+      const updatedPlaces: TripPlace[] = [...places];
+      const BATCH_SIZE = 4;
+      for (let i = 0; i < places.length; i += BATCH_SIZE) {
+        const batch = places.slice(i, i + BATCH_SIZE);
+        const resolved = await Promise.all(
+          batch.map(async (p) => {
+            if (p.lat && p.lon) {
+              const osrm = await fetchOSRMRoute(lat, lon, p.lat, p.lon);
+              return {
+                ...p,
+                distanceKm: osrm.distanceKm,
+                durationMin: osrm.durationMin,
+                routeCoords: osrm.coords,
+              };
+            }
+            return p;
+          })
+        );
+        resolved.forEach((p, idx) => {
+          updatedPlaces[i + idx] = p;
         });
-      } else {
-        updatedPlaces.push(p);
       }
-    }
 
-    await onUpdateTrip({
-      ...activeTrip,
-      baseHotel: nextHotel,
-      places: updatedPlaces,
-    });
-    setHotelResults(null);
-    setFocusHotelTrigger((c) => c + 1);
+      await onUpdateTrip({
+        ...activeTrip,
+        baseHotel: nextHotel,
+        places: updatedPlaces,
+      });
+      setHotelResults(null);
+      setFocusHotelTrigger((c) => c + 1);
+    } catch (err) {
+      setHotelError(
+        err instanceof Error ? err.message : 'Không thể cập nhật chỗ ở mới.'
+      );
+    } finally {
+      setHotelSearching(false);
+    }
   }
 
   function startEditHotel() {
@@ -636,12 +649,11 @@ export default function TravelSection({
     a.localeCompare(b, 'vi', { numeric: true })
   );
 
-  const activePlacesCost = (activeTrip?.places || []).reduce(
-    (s, p) => s + (Number(p.cost) || 0),
-    0
-  );
-  const activeHotelCost = getTripHotelCost(activeTrip);
-  const activeTotalCost = activePlacesCost + activeHotelCost;
+  const activeTotals = calculatePlannedTotals(activeTrip);
+  const activePlacesCost = activeTotals.playCost + activeTotals.foodCost;
+  const activeHotelCost = activeTotals.hotelCost;
+  const activeExtraCost = activeTotals.extraTotal;
+  const activeTotalCost = activeTotals.grandTotal;
 
   const activeChecklist = activeTrip?.checklist || [];
   const activeChecklistDone = activeChecklist.filter((i) => i.done).length;
@@ -728,12 +740,7 @@ export default function TravelSection({
                 const totalCount = trip.checklist ? trip.checklist.length : 0;
                 const progress =
                   totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
-                const placesCost = (trip.places || []).reduce(
-                  (s, p) => s + (Number(p.cost) || 0),
-                  0
-                );
-                const hotelCost = getTripHotelCost(trip);
-                const computedTotal = placesCost + hotelCost;
+                const { grandTotal: computedTotal } = calculatePlannedTotals(trip);
                 const displayCost =
                   computedTotal > 0
                     ? `${computedTotal.toLocaleString('vi-VN')} VNĐ`
@@ -2165,6 +2172,9 @@ export default function TravelSection({
                     <p className="text-[11px] font-mono text-gray-400 mt-0.5">
                       Lưu trú: {activeHotelCost.toLocaleString('vi-VN')} VNĐ • Điểm
                       chơi: {activePlacesCost.toLocaleString('vi-VN')} VNĐ
+                      {activeExtraCost > 0
+                        ? ` • Phụ thu: ${activeExtraCost.toLocaleString('vi-VN')} VNĐ`
+                        : ''}
                     </p>
                   </div>
                   <p className="text-xl sm:text-2xl font-extrabold font-mono text-sport-cyanBright">

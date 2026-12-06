@@ -29,3 +29,32 @@ alter table public.reviews enable row level security;
 grant usage on schema public to service_role;
 grant all on table public.trips to service_role;
 grant all on table public.reviews to service_role;
+
+-- Hàm RPC reset dữ liệu mẫu trong 1 transaction duy nhất
+create or replace function public.reset_demo_data(p_trips jsonb, p_reviews jsonb)
+returns void
+language plpgsql
+security definer
+as $$
+begin
+  delete from public.trips;
+  delete from public.reviews;
+
+  insert into public.trips (id, data, sort_order)
+  select
+    item->>'id',
+    item->'data',
+    coalesce((item->>'sort_order')::bigint, 0)
+  from jsonb_array_elements(p_trips) as item;
+
+  insert into public.reviews (id, data, sort_order)
+  select
+    item->>'id',
+    item->'data',
+    coalesce((item->>'sort_order')::bigint, 0)
+  from jsonb_array_elements(p_reviews) as item;
+end;
+$$;
+
+revoke all on function public.reset_demo_data(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.reset_demo_data(jsonb, jsonb) to service_role;

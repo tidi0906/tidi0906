@@ -40,6 +40,20 @@ export interface MultiRouteResult {
   coords: [number, number][];
 }
 
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 8000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function haversineKm(
   lat1: number,
   lon1: number,
@@ -60,7 +74,7 @@ export function haversineKm(
 export async function geocodeNominatim(query: string): Promise<GeocodeResult[]> {
   try {
     const geoUrl = `/api/geo?action=geocode&q=${encodeURIComponent(query)}`;
-    const geoRes = await fetch(geoUrl);
+    const geoRes = await fetchWithTimeout(geoUrl);
       if (geoRes.ok) {
         const geoData = await geoRes.json();
         if (geoData && Array.isArray(geoData.results)) {
@@ -89,7 +103,9 @@ export async function geocodeNominatim(query: string): Promise<GeocodeResult[]> 
   const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
     query
   )}&limit=6&accept-language=vi`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  const res = await fetchWithTimeout(url, {
+    headers: { Accept: 'application/json' },
+  });
   if (!res.ok) throw new Error('Geocoding error');
   return (await res.json()) as GeocodeResult[];
 }
@@ -100,7 +116,7 @@ export async function reverseGeocodeGeoapify(
 ): Promise<{ name: string; displayName: string }> {
   try {
     const url = `/api/geo?action=reverse&lat=${lat}&lon=${lon}`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
       if (res.ok) {
         const data = await res.json();
         const r = data?.results?.[0];
@@ -137,7 +153,7 @@ export async function fetchOSRMRoute(
     const geoUrl = `/api/geo?action=route&waypoints=${encodeURIComponent(
       `${lat1},${lon1}|${lat2},${lon2}`
     )}`;
-    const geoRes = await fetch(geoUrl);
+    const geoRes = await fetchWithTimeout(geoUrl);
       if (geoRes.ok) {
         const geoData = await geoRes.json();
         const feat = geoData?.features?.[0];
@@ -159,7 +175,7 @@ export async function fetchOSRMRoute(
     }
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) throw new Error('OSRM failed');
     const data = await res.json();
     if (data.code === 'Ok' && data.routes?.[0]) {
@@ -191,7 +207,7 @@ export async function fetchOSRMMultiRoute(
   try {
     const wpStr = waypoints.map((w) => `${w.lat},${w.lon}`).join('|');
     const geoUrl = `/api/geo?action=route&waypoints=${encodeURIComponent(wpStr)}`;
-    const geoRes = await fetch(geoUrl);
+    const geoRes = await fetchWithTimeout(geoUrl);
       if (geoRes.ok) {
         const geoData = await geoRes.json();
         const feat = geoData?.features?.[0];
@@ -231,7 +247,7 @@ export async function fetchOSRMMultiRoute(
   try {
     const coordStr = waypoints.map((w) => `${w.lon},${w.lat}`).join(';');
     const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
-    const res = await fetch(url);
+    const res = await fetchWithTimeout(url);
     if (!res.ok) throw new Error('OSRM multi failed');
     const data = await res.json();
     if (data.code === 'Ok' && data.routes?.[0]) {

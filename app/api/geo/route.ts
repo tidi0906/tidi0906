@@ -31,7 +31,10 @@ export async function GET(request: NextRequest) {
     const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
       q
     )}&limit=6&lang=vi&format=json&apiKey=${apiKey}`;
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
     if (!res.ok) {
       return NextResponse.json({ error: 'Upstream error.' }, { status: 502 });
     }
@@ -46,7 +49,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid coordinates.' }, { status: 400 });
     }
     const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lon}&lang=vi&format=json&apiKey=${apiKey}`;
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
     if (!res.ok) {
       return NextResponse.json({ error: 'Upstream error.' }, { status: 502 });
     }
@@ -76,7 +82,10 @@ export async function GET(request: NextRequest) {
     const url = `https://api.geoapify.com/v1/routing?waypoints=${normalized.join(
       '|'
     )}&mode=drive&apiKey=${apiKey}`;
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
     if (!res.ok) {
       return NextResponse.json({ error: 'Upstream error.' }, { status: 502 });
     }

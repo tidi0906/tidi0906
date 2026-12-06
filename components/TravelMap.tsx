@@ -163,8 +163,6 @@ export default function TravelMap({
   const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(mapPickMode);
-  pickModeRef.current = mapPickMode;
-
   const callbacksRef = useRef({
     onSelectPlaceMarker,
     onSelectPreviewSearch,
@@ -172,13 +170,17 @@ export default function TravelMap({
     onLegStatsResolved,
     onPlaceRouteResolved,
   });
-  callbacksRef.current = {
-    onSelectPlaceMarker,
-    onSelectPreviewSearch,
-    onPickPointFromMap,
-    onLegStatsResolved,
-    onPlaceRouteResolved,
-  };
+
+  useEffect(() => {
+    pickModeRef.current = mapPickMode;
+    callbacksRef.current = {
+      onSelectPlaceMarker,
+      onSelectPreviewSearch,
+      onPickPointFromMap,
+      onLegStatsResolved,
+      onPlaceRouteResolved,
+    };
+  });
 
   // Initialize Leaflet map once
   useEffect(() => {

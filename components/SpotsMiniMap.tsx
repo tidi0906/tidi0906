@@ -53,10 +53,12 @@ export default function SpotsMiniMap({
   const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(pickMode);
-  pickModeRef.current = pickMode;
-
   const callbacksRef = useRef({ onSelectPreviewSearch, onPickCoordinate });
-  callbacksRef.current = { onSelectPreviewSearch, onPickCoordinate };
+
+  useEffect(() => {
+    pickModeRef.current = pickMode;
+    callbacksRef.current = { onSelectPreviewSearch, onPickCoordinate };
+  });
 
   useEffect(() => {
     let mounted = true;
