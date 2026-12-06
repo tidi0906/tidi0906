@@ -141,12 +141,3 @@ export async function deleteReviewApi(id: string): Promise<void> {
     }
   );
 }
-
-export async function resetDemoDataApi(): Promise<{
-  trips: Trip[];
-  reviews: CarReview[];
-}> {
-  return mutateWithAuth<{ trips: Trip[]; reviews: CarReview[] }>('/api/reset', {
-    method: 'POST',
-  });
-}

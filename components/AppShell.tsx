@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import {
   clearAdminToken,
   getAdminToken,
@@ -15,7 +15,6 @@ interface AppShellProps {
   syncStatus?: 'idle' | 'saving' | 'error';
   errorMessage?: string | null;
   onRetry?: () => void;
-  onResetDemoData?: () => void;
 }
 
 export default function AppShell({
@@ -27,12 +26,12 @@ export default function AppShell({
   const pathname = usePathname();
   const isReviewRoute = pathname.startsWith('/review-xe');
   const isTravelRoute = !isReviewRoute;
-  const [hasToken, setHasToken] = useState(false);
 
-  useEffect(() => {
-    setHasToken(Boolean(getAdminToken()));
-    return subscribeTokenState(setHasToken);
-  }, []);
+  const hasToken = useSyncExternalStore(
+    subscribeTokenState,
+    () => Boolean(getAdminToken()),
+    () => false
+  );
 
   return (
     <>
@@ -129,7 +128,7 @@ export default function AppShell({
         {children}
       </main>
 
-      {/* FOOTER (Reset button hidden in production) */}
+      {/* FOOTER */}
       <footer className="border-t border-white/10 bg-matte-950/90 py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
           <p>

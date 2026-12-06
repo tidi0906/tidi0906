@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { unauthorizedResponse, verifyAdminToken } from '@/lib/admin-auth';
+import { requireAdminToken } from '@/lib/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import {
   DEFAULT_REVIEWS,
@@ -13,9 +13,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  if (!verifyAdminToken(request)) {
-    return unauthorizedResponse();
-  }
+  const authError = requireAdminToken(request);
+  if (authError) return authError;
 
   try {
     const supabase = getSupabaseServerClient();

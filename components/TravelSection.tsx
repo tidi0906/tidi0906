@@ -922,7 +922,12 @@ export default function TravelSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => activeTrip && onDeleteTrip(activeTrip.id)}
+                  onClick={async () => {
+                    if (!activeTrip) return;
+                    const id = activeTrip.id;
+                    await onDeleteTrip(id);
+                    router.push('/');
+                  }}
                   title="Xóa chuyến đi đang chọn"
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-[11px] sm:text-xs font-bold transition-all"
                 >

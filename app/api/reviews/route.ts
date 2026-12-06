@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { unauthorizedResponse, verifyAdminToken } from '@/lib/admin-auth';
+import { requireAdminToken } from '@/lib/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { DEFAULT_REVIEWS, hydrateReviewDefaults } from '@/lib/default-data';
 import type { CarReview } from '@/lib/types';
@@ -32,7 +32,9 @@ export async function GET() {
       return NextResponse.json({ reviews: seeded.map((r) => r.data) });
     }
 
-    const reviews = rows.map((r) => hydrateReviewDefaults(r.data as CarReview));
+    const reviews = rows.map((r) =>
+      hydrateReviewDefaults(r.data as CarReview, { seed: false })
+    );
     return NextResponse.json({ reviews });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';
@@ -41,9 +43,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!verifyAdminToken(request)) {
-    return unauthorizedResponse();
-  }
+  const authError = requireAdminToken(request);
+  if (authError) return authError;
 
   try {
     const body = (await request.json()) as Partial<CarReview>;

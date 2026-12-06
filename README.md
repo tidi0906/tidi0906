@@ -34,3 +34,14 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## Cấu hình biến môi trường & Reset dữ liệu mẫu
+
+- Tạo `.env.local` dựa theo `.env.example` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_TOKEN`, `ALLOW_RESET=false`, `NEXT_PUBLIC_GEOAPIFY_API_KEY`).
+- Trên giao diện đã ẩn nút **Khôi phục dữ liệu mẫu** và mặc định `ALLOW_RESET=false` (gọi `POST /api/reset` sẽ trả `404`).
+- Nếu cần reset lại dữ liệu mẫu ở môi trường local, đặt `ALLOW_RESET=true` trong `.env.local`, khởi động lại server rồi gọi:
+
+```bash
+curl -X POST http://localhost:3000/api/reset -H "x-admin-token: <ADMIN_TOKEN>"
+```

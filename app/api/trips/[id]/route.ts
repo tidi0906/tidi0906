@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { unauthorizedResponse, verifyAdminToken } from '@/lib/admin-auth';
+import { requireAdminToken } from '@/lib/admin-auth';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 import { hydrateTripDefaults } from '@/lib/default-data';
 import { sanitizeTripUrls } from '@/lib/url-safety';
@@ -10,9 +10,8 @@ type RouteContext = {
 };
 
 export async function PUT(request: NextRequest, context: RouteContext) {
-  if (!verifyAdminToken(request)) {
-    return unauthorizedResponse();
-  }
+  const authError = requireAdminToken(request);
+  if (authError) return authError;
 
   try {
     const { id } = await context.params;
@@ -78,9 +77,8 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 }
 
 export async function DELETE(request: NextRequest, context: RouteContext) {
-  if (!verifyAdminToken(request)) {
-    return unauthorizedResponse();
-  }
+  const authError = requireAdminToken(request);
+  if (authError) return authError;
 
   try {
     const { id } = await context.params;

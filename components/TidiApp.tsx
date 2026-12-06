@@ -8,7 +8,6 @@ import {
   deleteTripApi,
   fetchReviewsApi,
   fetchTripsApi,
-  resetDemoDataApi,
   updateReviewApi,
   updateTripApi,
 } from '@/lib/api-client';
@@ -99,16 +98,15 @@ export default function TidiApp({
     if (!confirm('Bạn có chắc chắn muốn xóa kế hoạch chuyến đi này?')) return;
     setSyncStatus('saving');
     setErrorMessage(null);
-    setTrips((prev) => prev.filter((t) => t.id !== tripId));
     try {
       await deleteTripApi(tripId);
+      setTrips((prev) => prev.filter((t) => t.id !== tripId));
       setSyncStatus('idle');
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi xóa chuyến đi.'
       );
-      await loadAll();
     }
   }
 
@@ -152,38 +150,14 @@ export default function TidiApp({
     if (!confirm('Bạn có chắc chắn muốn xóa bài review xe này?')) return;
     setSyncStatus('saving');
     setErrorMessage(null);
-    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     try {
       await deleteReviewApi(reviewId);
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
       setSyncStatus('idle');
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi xóa bài review.'
-      );
-      await loadAll();
-    }
-  }
-
-  async function handleResetDemoData() {
-    if (
-      !confirm(
-        'Bạn có muốn khôi phục lại toàn bộ dữ liệu mẫu ban đầu trên Supabase không?'
-      )
-    ) {
-      return;
-    }
-    setSyncStatus('saving');
-    setErrorMessage(null);
-    try {
-      const res = await resetDemoDataApi();
-      setTrips(res.trips);
-      setReviews(res.reviews);
-      setSyncStatus('idle');
-    } catch (err) {
-      setSyncStatus('error');
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Lỗi khi khôi phục dữ liệu mẫu.'
       );
     }
   }
@@ -193,7 +167,6 @@ export default function TidiApp({
       syncStatus={syncStatus}
       errorMessage={errorMessage}
       onRetry={loadAll}
-      onResetDemoData={handleResetDemoData}
     >
       {isLoading ? (
         <div className="py-24 flex flex-col items-center justify-center text-gray-400 gap-3">
