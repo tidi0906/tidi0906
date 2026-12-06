@@ -32,7 +32,7 @@ interface TravelSectionProps {
   initialTripId?: string | null;
   onCreateTrip: (trip: Trip) => Promise<void>;
   onUpdateTrip: (trip: Trip) => Promise<void>;
-  onDeleteTrip: (tripId: string) => Promise<void>;
+  onDeleteTrip: (tripId: string) => Promise<boolean | void>;
 }
 
 interface PendingPlace {
@@ -645,6 +645,17 @@ export default function TravelSection({
     [activeTrip, onUpdateTrip]
   );
 
+  async function moveTripOrder(tripIdx: number, delta: -1 | 1) {
+    const targetIdx = tripIdx + delta;
+    if (targetIdx < 0 || targetIdx >= trips.length) return;
+    const reordered = [...trips];
+    const [moved] = reordered.splice(tripIdx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    await Promise.all(
+      reordered.map((t, idx) => onUpdateTrip({ ...t, sort_order: idx + 1 }))
+    );
+  }
+
   // Group active trip places by day
   const placesByDay: Record<string, TripPlace[]> = {};
   (activeTrip?.places || []).forEach((p) => {
@@ -741,7 +752,7 @@ export default function TravelSection({
                 </p>
               </div>
             ) : (
-              trips.map((trip) => {
+              trips.map((trip, tripIdx) => {
                 const doneCount = trip.checklist
                   ? trip.checklist.filter((i) => i.done).length
                   : 0;
@@ -795,6 +806,36 @@ export default function TravelSection({
                         <span>{trip.date}</span>
                       </div>
                       <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                        {trips.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={tripIdx === 0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void moveTripOrder(tripIdx, -1);
+                              }}
+                              title="Chuyển lên trước"
+                              aria-label="Chuyển chuyến đi lên trước"
+                              className="w-8 h-8 rounded-lg bg-black/65 hover:bg-sport-orange disabled:opacity-35 text-gray-200 hover:text-white flex items-center justify-center border border-white/10 transition-colors"
+                            >
+                              <i className="fa-solid fa-arrow-left text-xs" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={tripIdx === trips.length - 1}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void moveTripOrder(tripIdx, 1);
+                              }}
+                              title="Chuyển xuống sau"
+                              aria-label="Chuyển chuyến đi xuống sau"
+                              className="w-8 h-8 rounded-lg bg-black/65 hover:bg-sport-orange disabled:opacity-35 text-gray-200 hover:text-white flex items-center justify-center border border-white/10 transition-colors"
+                            >
+                              <i className="fa-solid fa-arrow-right text-xs" />
+                            </button>
+                          </>
+                        )}
                         <label
                           onClick={(e) => e.stopPropagation()}
                           title="Đổi ảnh minh họa chuyến đi"
@@ -808,8 +849,16 @@ export default function TravelSection({
                             onChange={async (e) => {
                               const file = e.target.files?.[0];
                               if (!file) return;
-                              const dataUrl = await readAndCompressImageFile(file);
-                              await onUpdateTrip({ ...trip, image: dataUrl });
+                              try {
+                                const dataUrl = await readAndCompressImageFile(file);
+                                await onUpdateTrip({ ...trip, image: dataUrl });
+                              } catch (err) {
+                                alert(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Không thể đọc file ảnh.'
+                                );
+                              }
                             }}
                           />
                         </label>
@@ -951,8 +1000,8 @@ export default function TravelSection({
                   onClick={async () => {
                     if (!activeTrip) return;
                     const id = activeTrip.id;
-                    await onDeleteTrip(id);
-                    router.push('/');
+                    const deleted = await onDeleteTrip(id);
+                    if (deleted !== false) router.push('/');
                   }}
                   title="Xóa chuyến đi đang chọn"
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-[11px] sm:text-xs font-bold transition-all"
@@ -2336,8 +2385,8 @@ export default function TravelSection({
           onClose={() => setDetailTripId(null)}
           onUpdateTrip={onUpdateTrip}
           onDeleteTrip={async (id) => {
-            await onDeleteTrip(id);
-            setDetailTripId(null);
+            const deleted = await onDeleteTrip(id);
+            if (deleted !== false) setDetailTripId(null);
           }}
         />
       )}

@@ -99,6 +99,7 @@ export interface Trip {
   extraCosts?: ExtraCost[];
   actualExpenses?: ActualExpense[];
   spotPool?: SpotPoolItem[];
+  sort_order?: number;
 }
 
 export interface ChassisSpecs {

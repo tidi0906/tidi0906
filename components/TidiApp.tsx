@@ -108,7 +108,15 @@ export default function TidiApp({
     tripRevRef.current[updated.id] = nextRev;
     setSyncStatus('saving');
     setErrorMessage(null);
-    setTrips((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    setTrips((prev) => {
+      const mapped = prev.map((t) => (t.id === updated.id ? updated : t));
+      if (updated.sort_order !== undefined) {
+        return [...mapped].sort(
+          (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+        );
+      }
+      return mapped;
+    });
 
     const prevQueue = tripPutQueuesRef.current[updated.id] || Promise.resolve();
     const nextQueue = prevQueue
@@ -117,7 +125,16 @@ export default function TidiApp({
         const saved = await updateTripApi(updated);
         if (tripRevRef.current[updated.id] === nextRev) {
           setTrips((prev) =>
-            prev.map((t) => (t.id === updated.id ? saved : t))
+            prev.map((t) =>
+              t.id === updated.id
+                ? {
+                    ...saved,
+                    ...(updated.sort_order !== undefined
+                      ? { sort_order: updated.sort_order }
+                      : {}),
+                  }
+                : t
+            )
           );
           setSyncStatus('idle');
         }
@@ -136,19 +153,23 @@ export default function TidiApp({
     return nextQueue;
   }
 
-  async function handleDeleteTrip(tripId: string) {
-    if (!confirm('Bạn có chắc chắn muốn xóa kế hoạch chuyến đi này?')) return;
+  async function handleDeleteTrip(tripId: string): Promise<boolean> {
+    if (!confirm('Bạn có chắc chắn muốn xóa kế hoạch chuyến đi này?')) {
+      return false;
+    }
     setSyncStatus('saving');
     setErrorMessage(null);
     try {
       await deleteTripApi(tripId);
       setTrips((prev) => prev.filter((t) => t.id !== tripId));
       setSyncStatus('idle');
+      return true;
     } catch (err) {
       setSyncStatus('error');
       setErrorMessage(
         err instanceof Error ? err.message : 'Lỗi khi xóa chuyến đi.'
       );
+      throw err;
     }
   }
 

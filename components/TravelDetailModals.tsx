@@ -111,8 +111,16 @@ export function TripDetailModal({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                const dataUrl = await readAndCompressImageFile(file);
-                onUpdateTrip({ ...trip, image: dataUrl });
+                try {
+                  const dataUrl = await readAndCompressImageFile(file);
+                  onUpdateTrip({ ...trip, image: dataUrl });
+                } catch (err) {
+                  alert(
+                    err instanceof Error
+                      ? err.message
+                      : 'Không thể đọc file ảnh.'
+                  );
+                }
               }}
             />
           </label>
@@ -470,7 +478,7 @@ export function AddTripModal({
             </div>
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                Chi phí dự kiến *
+                Chi phí dự kiến ban đầu *
               </label>
               <input
                 type="text"
@@ -480,6 +488,9 @@ export function AddTripModal({
                 placeholder="VD: 6.500.000 VNĐ"
                 className="w-full px-4 py-2.5 rounded-xl bg-matte-850 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-sport-orange"
               />
+              <p className="text-[11px] text-gray-500 mt-1">
+                Tự động cập nhật khi thêm địa điểm hoặc phòng ở.
+              </p>
             </div>
           </div>
 
@@ -505,8 +516,16 @@ export function AddTripModal({
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    const dataUrl = await readAndCompressImageFile(file);
-                    setImage(dataUrl);
+                    try {
+                      const dataUrl = await readAndCompressImageFile(file);
+                      setImage(dataUrl);
+                    } catch (err) {
+                      alert(
+                        err instanceof Error
+                          ? err.message
+                          : 'Không thể đọc file ảnh.'
+                      );
+                    }
                   }}
                 />
               </label>

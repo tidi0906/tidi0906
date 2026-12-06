@@ -12,7 +12,7 @@ export const PLACE_TAGS = [
 export const DAY_OPTIONS = ['Ngày 1', 'Ngày 2', 'Ngày 3', 'Ngày 4', 'Ngày 5'] as const;
 
 export function getDayOptions(trip?: Trip | null): string[] {
-  let maxDay = 5;
+  let maxDay = 0;
   const extras = new Set<string>();
   const inspect = (dayStr?: string) => {
     const trimmed = (dayStr || '').trim();

@@ -145,6 +145,8 @@ export default function TravelMap({
   const previewMarkerRef = useRef<LType.Marker | null>(null);
   const lastAutoFitTripIdRef = useRef<string | null>(null);
   const lastFitTriggerRef = useRef<number>(fitTrigger);
+  const lastSingleRouteKeyRef = useRef<string | null>(null);
+  const lastDayRouteKeyRef = useRef<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
   const pickModeRef = useRef(mapPickMode);
@@ -409,6 +411,10 @@ export default function TravelMap({
       const place = (trip.places || []).find((p) => p.id === activeRoutePlaceId);
       if (!hasValidCoords(place)) return;
 
+      const routeKey = `${trip.id}:${activeRoutePlaceId}:${focusPlaceTrigger}:${place.lat},${place.lon}:${trip.baseHotel?.lat ?? ''},${trip.baseHotel?.lon ?? ''}`;
+      const shouldFit = lastSingleRouteKeyRef.current !== routeKey;
+      lastSingleRouteKeyRef.current = routeKey;
+
       if (hasValidCoords(trip.baseHotel)) {
         let coords =
           Array.isArray(place.routeCoords) && place.routeCoords.length > 1
@@ -439,10 +445,12 @@ export default function TravelMap({
             opacity: 0.9,
           });
           routeLayer.addLayer(poly);
-          safeFitBounds(map, containerRef.current, poly.getBounds(), {
-            padding: [55, 55],
-            maxZoom: 15,
-          });
+          if (shouldFit) {
+            safeFitBounds(map, containerRef.current, poly.getBounds(), {
+              padding: [55, 55],
+              maxZoom: 15,
+            });
+          }
         } else {
           const straight = L.polyline(
             [
@@ -452,12 +460,14 @@ export default function TravelMap({
             { color: '#22d3ee', weight: 3.5, dashArray: '8 8', opacity: 0.85 }
           );
           routeLayer.addLayer(straight);
-          safeFitBounds(map, containerRef.current, straight.getBounds(), {
-            padding: [55, 55],
-            maxZoom: 15,
-          });
+          if (shouldFit) {
+            safeFitBounds(map, containerRef.current, straight.getBounds(), {
+              padding: [55, 55],
+              maxZoom: 15,
+            });
+          }
         }
-      } else {
+      } else if (shouldFit) {
         safeFlyTo(map, containerRef.current, place.lat, place.lon, 15, 0.7);
       }
     }
@@ -481,6 +491,12 @@ export default function TravelMap({
         (p) => (p.day || 'Ngày 1') === activeRouteDay && hasValidCoords(p)
       );
       if (dayPlaces.length === 0) return;
+
+      const dayRouteKey = `${trip.id}:${activeRouteDay}:${trip.baseHotel?.lat ?? ''},${trip.baseHotel?.lon ?? ''}:${dayPlaces
+        .map((p) => `${p.id}@${p.lat},${p.lon}`)
+        .join('|')}`;
+      const shouldFitDay = lastDayRouteKeyRef.current !== dayRouteKey;
+      lastDayRouteKeyRef.current = dayRouteKey;
 
       const hasHotel = hasValidCoords(trip.baseHotel);
       const waypoints: Array<{ lat: number; lon: number; label: string }> = [];
@@ -562,7 +578,7 @@ export default function TravelMap({
         });
 
         callbacksRef.current.onLegStatsResolved(resolvedStats);
-        if (allBounds.length > 0) {
+        if (allBounds.length > 0 && shouldFitDay) {
           safeFitBounds(map, containerRef.current, allBounds, {
             padding: [55, 55],
             maxZoom: 15,
@@ -589,7 +605,7 @@ export default function TravelMap({
           routeLayer.addLayer(straight);
           allBounds.push([fromPt.lat, fromPt.lon], [toPt.lat, toPt.lon]);
         }
-        if (allBounds.length > 0) {
+        if (allBounds.length > 0 && shouldFitDay) {
           safeFitBounds(map, containerRef.current, allBounds, {
             padding: [55, 55],
             maxZoom: 15,

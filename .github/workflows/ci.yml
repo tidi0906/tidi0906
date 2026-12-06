@@ -22,8 +22,8 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      # Tạm không chặn: còn 6 lỗi react-hooks đã biết (ghi ref trong render,
-      # setState trong effect). Bỏ continue-on-error sau khi sửa để CI chặn hồi quy.
       - name: Lint
         run: npm run lint
-        continue-on-error: true
+
+      - name: Unit tests
+        run: npm test

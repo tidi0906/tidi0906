@@ -55,21 +55,43 @@ export async function POST(request: NextRequest) {
       }
 
       const seededTripIds = new Set(seededTrips.map((t) => t.id));
-      const { data: existingTrips } = await supabase.from('trips').select('id');
+      const { data: existingTrips, error: fetchTripsErr } = await supabase
+        .from('trips')
+        .select('id');
+      if (fetchTripsErr) {
+        return serverErrorResponse('reset:trips-fetch', fetchTripsErr);
+      }
       const staleTripIds = (existingTrips || [])
         .map((r) => r.id)
         .filter((id) => !seededTripIds.has(id));
       if (staleTripIds.length > 0) {
-        await supabase.from('trips').delete().in('id', staleTripIds);
+        const { error: delStaleTripsErr } = await supabase
+          .from('trips')
+          .delete()
+          .in('id', staleTripIds);
+        if (delStaleTripsErr) {
+          return serverErrorResponse('reset:trips-prune', delStaleTripsErr);
+        }
       }
 
       const seededRevIds = new Set(seededReviews.map((r) => r.id));
-      const { data: existingRevs } = await supabase.from('reviews').select('id');
+      const { data: existingRevs, error: fetchRevsErr } = await supabase
+        .from('reviews')
+        .select('id');
+      if (fetchRevsErr) {
+        return serverErrorResponse('reset:reviews-fetch', fetchRevsErr);
+      }
       const staleRevIds = (existingRevs || [])
         .map((r) => r.id)
         .filter((id) => !seededRevIds.has(id));
       if (staleRevIds.length > 0) {
-        await supabase.from('reviews').delete().in('id', staleRevIds);
+        const { error: delStaleRevsErr } = await supabase
+          .from('reviews')
+          .delete()
+          .in('id', staleRevIds);
+        if (delStaleRevsErr) {
+          return serverErrorResponse('reset:reviews-prune', delStaleRevsErr);
+        }
       }
     }
 

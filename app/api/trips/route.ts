@@ -34,12 +34,13 @@ export async function GET() {
           typeof r.data === 'object' &&
           !Array.isArray(r.data)
       )
-      .map((r) =>
-        hydrateTripDefaults(
+      .map((r) => ({
+        ...hydrateTripDefaults(
           { ...(r.data as Trip), id: (r.data as Trip).id || r.id },
           { seed: false }
-        )
-      );
+        ),
+        sort_order: typeof r.sort_order === 'number' ? r.sort_order : 0,
+      }));
     return NextResponse.json({ trips });
   } catch (err) {
     return serverErrorResponse('trips:get', err);
