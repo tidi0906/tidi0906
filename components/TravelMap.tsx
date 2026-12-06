@@ -31,6 +31,52 @@ function getLegColor(legIndex: number, totalLegs: number, hasHotel: boolean) {
   return ROUTE_LEG_COLORS[legIndex % ROUTE_LEG_COLORS.length];
 }
 
+/** Avoid Leaflet flyTo division-by-zero (NaN, NaN) when map container was hidden. */
+function safeFlyTo(
+  map: LType.Map,
+  container: HTMLElement | null,
+  lat: number,
+  lon: number,
+  zoom: number,
+  duration = 0.7
+) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+  const run = () => {
+    map.invalidateSize({ animate: false });
+    const size = map.getSize();
+    if (size.x > 0 && size.y > 0) {
+      map.flyTo([lat, lon], zoom, { duration });
+    } else {
+      map.setView([lat, lon], zoom, { animate: false });
+    }
+  };
+  if (container && (container.clientWidth === 0 || container.clientHeight === 0)) {
+    requestAnimationFrame(run);
+    return;
+  }
+  run();
+}
+
+function safeFitBounds(
+  map: LType.Map,
+  container: HTMLElement | null,
+  bounds: LType.LatLngBoundsExpression,
+  options?: LType.FitBoundsOptions
+) {
+  const run = () => {
+    map.invalidateSize({ animate: false });
+    const size = map.getSize();
+    if (size.x > 0 && size.y > 0) {
+      map.fitBounds(bounds, options);
+    }
+  };
+  if (container && (container.clientWidth === 0 || container.clientHeight === 0)) {
+    requestAnimationFrame(run);
+    return;
+  }
+  run();
+}
+
 function escapeHtml(str: string) {
   return str
     .replace(/&/g, '&amp;')
@@ -343,7 +389,10 @@ export default function TravelMap({
     });
 
     if (bounds.length > 0 && !activeRoutePlaceId && !activeRouteDay) {
-      map.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
+      safeFitBounds(map, containerRef.current, bounds, {
+        padding: [45, 45],
+        maxZoom: 14,
+      });
     }
   }, [mapReady, trip, activeRouteDay, activeRoutePlaceId, fitTrigger]);
 
@@ -392,7 +441,10 @@ export default function TravelMap({
             opacity: 0.9,
           });
           routeLayer.addLayer(poly);
-          map.fitBounds(poly.getBounds(), { padding: [55, 55], maxZoom: 15 });
+          safeFitBounds(map, containerRef.current, poly.getBounds(), {
+            padding: [55, 55],
+            maxZoom: 15,
+          });
         } else {
           const straight = L.polyline(
             [
@@ -402,10 +454,13 @@ export default function TravelMap({
             { color: '#22d3ee', weight: 3.5, dashArray: '8 8', opacity: 0.85 }
           );
           routeLayer.addLayer(straight);
-          map.fitBounds(straight.getBounds(), { padding: [55, 55], maxZoom: 15 });
+          safeFitBounds(map, containerRef.current, straight.getBounds(), {
+            padding: [55, 55],
+            maxZoom: 15,
+          });
         }
       } else {
-        map.flyTo([place.lat, place.lon], 15, { duration: 0.7 });
+        safeFlyTo(map, containerRef.current, place.lat, place.lon, 15, 0.7);
       }
     }
     drawSingleRoute();
@@ -456,7 +511,14 @@ export default function TravelMap({
       }
 
       if (waypoints.length === 1) {
-        map.flyTo([waypoints[0].lat, waypoints[0].lon], 15, { duration: 0.7 });
+        safeFlyTo(
+          map,
+          containerRef.current,
+          waypoints[0].lat,
+          waypoints[0].lon,
+          15,
+          0.7
+        );
         return;
       }
 
@@ -503,7 +565,10 @@ export default function TravelMap({
 
         callbacksRef.current.onLegStatsResolved(resolvedStats);
         if (allBounds.length > 0) {
-          map.fitBounds(allBounds, { padding: [55, 55], maxZoom: 15 });
+          safeFitBounds(map, containerRef.current, allBounds, {
+            padding: [55, 55],
+            maxZoom: 15,
+          });
         }
       } else {
         for (let i = 0; i < totalLegs; i++) {
@@ -527,7 +592,10 @@ export default function TravelMap({
           allBounds.push([fromPt.lat, fromPt.lon], [toPt.lat, toPt.lon]);
         }
         if (allBounds.length > 0) {
-          map.fitBounds(allBounds, { padding: [55, 55], maxZoom: 15 });
+          safeFitBounds(map, containerRef.current, allBounds, {
+            padding: [55, 55],
+            maxZoom: 15,
+          });
         }
       }
     }
@@ -540,9 +608,14 @@ export default function TravelMap({
   // Focus hotel trigger
   useEffect(() => {
     if (!focusHotelTrigger || !mapRef.current || !trip?.baseHotel) return;
-    mapRef.current.flyTo([trip.baseHotel.lat, trip.baseHotel.lon], 15, {
-      duration: 0.7,
-    });
+    safeFlyTo(
+      mapRef.current,
+      containerRef.current,
+      trip.baseHotel.lat,
+      trip.baseHotel.lon,
+      15,
+      0.7
+    );
   }, [focusHotelTrigger, trip?.baseHotel]);
 
   // Preview search result marker
@@ -600,7 +673,7 @@ export default function TravelMap({
       .bindPopup(wrapper)
       .openPopup();
 
-    map.flyTo([lat, lon], 16, { duration: 0.7 });
+    safeFlyTo(map, containerRef.current, lat, lon, 16, 0.7);
   }, [previewSearchItem]);
 
   useEffect(() => {
